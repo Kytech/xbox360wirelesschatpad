@@ -28,9 +28,9 @@ namespace Xbox360WirelessChatpad
                 xboxControllers[2] = new Controller(this);
                 xboxControllers[3] = new Controller(this);
             }
-            catch (VjoyNotEnabledException)
+            catch (ViGEmNotAvailableException)
             {
-                MessageBox.Show("Xbox 360 Wireless Chatpad could not be loaded.\n\nThe vJoy driver is not enabled or it is not installed. You can enable vJoy using the \"Configure vJoy\" tool or go to https://github.com/KytechN24/xbox360wirelesschatpad for more information on how to install and configure vJoy for this application.",
+                MessageBox.Show("Xbox 360 Wireless Chatpad could not be loaded.\n\nThe ViGEmBus driver is not installed or is not running. Install ViGEmBus (virtual Xbox 360 gamepad driver) and start the application again.",
                     "Xbox 360 Wireless Chatpad Error",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
@@ -199,7 +199,7 @@ namespace Xbox360WirelessChatpad
             ctrl4LeftDeadzone.Value = Properties.Settings.Default.ctrl4DeadzoneL;
             ctrl4RightDeadzone.Value = Properties.Settings.Default.ctrl4DeadzoneR;
 
-            // Register each Controller to a vJoy Joystick
+            // Register each Controller to its slot (virtual Xbox 360 pad is created on connect)
             xboxControllers[0].registerJoystick(1);
             xboxControllers[1].registerJoystick(2);
             xboxControllers[2].registerJoystick(3);

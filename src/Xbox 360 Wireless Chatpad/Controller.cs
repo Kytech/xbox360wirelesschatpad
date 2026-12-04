@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Windows.Forms;
 
 using InputManager;
-using vJoyInterfaceWrap;
+using Nefarius.ViGEm.Client;
+using Nefarius.ViGEm.Client.Targets;
+using Nefarius.ViGEm.Client.Targets.Xbox360;
 
 using LibUsbDotNet;
 using LibUsbDotNet.Main;
@@ -133,10 +135,6 @@ namespace Xbox360WirelessChatpad
         private Dictionary<int, string> greenMap = new Dictionary<int, string>();
         private Dictionary<int, string> orangeMap = new Dictionary<int, string>();
 
-        // Contains mappings of controller buttons, directional pad, and axes
-        private Dictionary<String, uint> buttonMap = new Dictionary<String, uint>();
-        private Dictionary<String, int> directionMap = new Dictionary<String, int>();
-        private Dictionary<String, HID_USAGES> axisMap = new Dictionary<String, HID_USAGES>();
 
         // Tracks which Chatpad Modifiers are active
         private Dictionary<string, bool> chatpadMod = new Dictionary<string, bool>()
@@ -180,8 +178,42 @@ namespace Xbox360WirelessChatpad
         // Gamepad Variables
         // -----------------
 
-        // The vJoy virtual joystick
-        vJoy vJoyInt;
+        // ------------------------------------------------------------------
+        // Virtual Xbox 360 gamepad (ViGEmBus). Replaces vJoy: Windows, games,
+        // Game Bar and tools such as JoyXoff see a normal XInput controller.
+        // ------------------------------------------------------------------
+
+        // One ViGEm client shared by the four controller slots
+        private static ViGEmClient vigemClient = null;
+
+        // The virtual Xbox 360 pad of this slot. It is only plugged in while
+        // the physical wireless controller is connected.
+        private IXbox360Controller pad = null;
+        private bool padConnected = false;
+        private readonly object padLock = new object();
+
+        // Serializes writes to the receiver (keep-alive, LEDs and rumble share the endpoint)
+        private readonly object sendLock = new object();
+
+        // The wireless packet already uses the XInput bit layout for bytes 6 and 7
+        // (wButtons), so every bit maps 1:1 onto a ViGEm button.
+        private static readonly ushort[] PadMasks =
+        {
+            0x0001, 0x0002, 0x0004, 0x0008, 0x0010, 0x0020, 0x0040, 0x0080,
+            0x0100, 0x0200, 0x0400, 0x1000, 0x2000, 0x4000, 0x8000
+        };
+
+        private static readonly Xbox360Button[] PadButtons =
+        {
+            Xbox360Button.Up, Xbox360Button.Down, Xbox360Button.Left, Xbox360Button.Right,
+            Xbox360Button.Start, Xbox360Button.Back, Xbox360Button.LeftThumb, Xbox360Button.RightThumb,
+            Xbox360Button.LeftShoulder, Xbox360Button.RightShoulder, Xbox360Button.Guide,
+            Xbox360Button.A, Xbox360Button.B, Xbox360Button.X, Xbox360Button.Y
+        };
+
+        // Keeps the RT -> Alt+Tab shortcut from firing inside games. Set to false
+        // to get the previous behaviour (Alt+Tab with RT in every mode).
+        private const bool ALT_TAB_ONLY_IN_MOUSE_MODE = true;
 
         // Note: This is very close to being complete for deployment, all that's left is to programatically disable
         // and re-enable the vJoy Device. Leaving in for now, but will wait until a future versiion for release
@@ -287,19 +319,21 @@ namespace Xbox360WirelessChatpad
             // Stores the passed window as parentWindow for furtue use
             parentWindow = window;
 
-            // Instantiate the vJoy interface
-            vJoyInt = new vJoy();
-            if (!vJoyInt.vJoyEnabled())
+            // Create the shared ViGEm client once and one virtual Xbox 360 pad per slot.
+            // The pad is not plugged in yet: that happens when the physical controller connects.
+            try
             {
-                  // If vJoy not enabled, throw exception
-                  throw new VjoyNotEnabledException();
+                if (vigemClient == null)
+                    vigemClient = new ViGEmClient();
 
-/*              This is the old method of handling disabled vjoy error. This threw several different
-                exceptions down the line bacause main window handle didn't exist at this time.
-                parentWindow.Invoke(new logCallback(parentWindow.logMessage),
-                    "ERROR: vJoy Driver Not Enabled.");
-                return;
-*/
+                pad = vigemClient.CreateXbox360Controller();
+                pad.AutoSubmitReport = false;
+                pad.FeedbackReceived += OnPadFeedback;
+            }
+            catch (Exception)
+            {
+                // ViGEmBus is not installed or not running
+                throw new ViGEmNotAvailableException();
             }
         }
 
@@ -311,43 +345,96 @@ namespace Xbox360WirelessChatpad
 
         public void registerJoystick(int ctrlNum)
         {
-            // Stores the passed controller number for future use
+            // Only stores the slot number now. The virtual Xbox 360 pad is plugged
+            // in when the physical controller connects (see ConnectPad).
             controllerNumber = ctrlNum;
+        }
 
-            // Note: This is very close to being complete for deployment, all that's left is to programatically disable
-            // and re-enable the vJoy Device. Leaving in for now, but will wait until a future versiion for release
-            // after some user feedback.
-            //// Create Registry Key for vjoy device
-            //string vJoyRegPath = @"SYSTEM\CurrentControlSet\services\vjoy\Parameters";
-            //RegistryKey vJoyDeviceKey = Registry.LocalMachine.CreateSubKey(vJoyRegPath + "\\Device0" + controllerNumber);
+        // ---------------------------------------------
+        // Virtual Xbox 360 pad helpers (ViGEmBus)
+        // ---------------------------------------------
 
-            //// Populate Registry Key based on trigger type
-            //if (controllerTrigger == "Button")
-            //{
-            //    // Update Byte 12 to represent the current controller
-            //    vJoyButtonDesctiptor[11] = (byte)controllerNumber;
-            //    vJoyDeviceKey.SetValue("HidReportDesctiptor", vJoyButtonDesctiptor);
-            //    vJoyDeviceKey.SetValue("HidReportDesctiptorSize", vJoyButtonSize, RegistryValueKind.DWord);
-            //}
-            //else if (controllerTrigger == "Axis")
-            //{
-            //    // Update Byte 12 to represent the current controller
-            //    vJoyAxisDesctiptor[11] = (byte)controllerNumber;
-            //    vJoyDeviceKey.SetValue("HidDesctiptor", vJoyAxisDesctiptor);
-            //    vJoyDeviceKey.SetValue("HidReportDesctiptorSize", vJoyAxisSize, RegistryValueKind.DWord);
-            //}
-            //else
-            //    parentWindow.Invoke(new logCallback(parentWindow.logMessage),
-            //        "ERROR: Unknown Trigger Type.");
+        private void ConnectPad()
+        {
+            lock (padLock)
+            {
+                if (pad == null || padConnected)
+                    return;
 
-            // Retreives the virtual joystick status
-            VjdStat vJoystickStatus = vJoyInt.GetVJDStatus((uint)controllerNumber);
+                try
+                {
+                    pad.Connect();
+                    padConnected = true;
+                }
+                catch (Exception)
+                {
+                    parentWindow.Invoke(new logCallback(parentWindow.logMessage),
+                        "WARNING: Failed to create the virtual Xbox 360 gamepad for controller " + controllerNumber + ".");
+                }
+            }
+        }
 
-            // Acquire the virtual joystick
-            if ((vJoystickStatus != VjdStat.VJD_STAT_FREE) ||
-                ((vJoystickStatus == VjdStat.VJD_STAT_FREE) && (!vJoyInt.AcquireVJD((uint)controllerNumber))))
-                parentWindow.Invoke(new logCallback(parentWindow.logMessage),
-                    "WARNING: Failed to Acquire vJoy Gamepad Number " + controllerNumber + ".");
+        private void DisconnectPad()
+        {
+            lock (padLock)
+            {
+                if (pad == null || !padConnected)
+                    return;
+
+                try { pad.Disconnect(); } catch (Exception) { }
+                padConnected = false;
+            }
+
+            // Make sure the physical motors stop
+            SendRumble(0, 0);
+        }
+
+        // Sends one complete state to the virtual pad
+        private void SubmitPad(ushort buttons, short lx, short ly, short rx, short ry, byte lt, byte rt)
+        {
+            lock (padLock)
+            {
+                if (pad == null || !padConnected)
+                    return;
+
+                for (int i = 0; i < PadMasks.Length; i++)
+                    pad.SetButtonState(PadButtons[i], (buttons & PadMasks[i]) != 0);
+
+                pad.SetAxisValue(Xbox360Axis.LeftThumbX, lx);
+                pad.SetAxisValue(Xbox360Axis.LeftThumbY, ly);
+                pad.SetAxisValue(Xbox360Axis.RightThumbX, rx);
+                pad.SetAxisValue(Xbox360Axis.RightThumbY, ry);
+                pad.SetSliderValue(Xbox360Slider.LeftTrigger, lt);
+                pad.SetSliderValue(Xbox360Slider.RightTrigger, rt);
+                pad.SubmitReport();
+            }
+        }
+
+        // Releases every button and centers every axis
+        private void ResetPad()
+        {
+            SubmitPad(0, 0, 0, 0, 0, 0, 0);
+        }
+
+        // A game asked the virtual pad to vibrate: forward it to the real controller
+        private void OnPadFeedback(object sender, Xbox360FeedbackReceivedEventArgs e)
+        {
+            SendRumble(e.LargeMotor, e.SmallMotor);
+        }
+
+        private void SendRumble(byte largeMotor, byte smallMotor)
+        {
+            if (epWriter == null || !controllerAttached)
+                return;
+
+            // Rumble command for the Xbox 360 wireless receiver (12 bytes).
+            // NOTE: taken from the Linux xpad driver, not yet verified on this receiver.
+            byte[] rumble = new byte[12]
+            {
+                0x00, 0x01, 0x0F, 0xC0, 0x00, largeMotor, smallMotor, 0x00, 0x00, 0x00, 0x00, 0x00
+            };
+
+            sendData(rumble);
         }
 
         public void processDataPacket(object sender, EndpointDataEventArgs e)
@@ -374,6 +461,9 @@ namespace Xbox360WirelessChatpad
                         // Clean up the Button Combo thread
                         killButtonCombo();
 
+                        // Remove the virtual Xbox 360 pad
+                        DisconnectPad();
+
                         // Refresh the form due to a disconnection
                         parentWindow.Invoke(new controllerDisconnectCallback(parentWindow.controllerDisconnected), controllerNumber);
                     }
@@ -384,6 +474,9 @@ namespace Xbox360WirelessChatpad
                 {
                     // Flag that the controller has connected
                     controllerAttached = true;
+
+                    // Plug in the virtual Xbox 360 pad
+                    ConnectPad();
 
                     // Set the LED for the controller number
                     switch (controllerNumber)
@@ -655,22 +748,6 @@ namespace Xbox360WirelessChatpad
                 HoldArrow(ref dpadLeftHeld, left, Keys.Left);
                 HoldArrow(ref dpadRightHeld, right, Keys.Right);
             }
-            else
-            {
-                // Lógica original para vJoy (POV)
-                switch (dpad)
-                {
-                    case 0x01: vJoyInt.SetContPov(directionMap["Up"], (uint)controllerNumber, 1); break;
-                    case 0x02: vJoyInt.SetContPov(directionMap["Down"], (uint)controllerNumber, 1); break;
-                    case 0x04: vJoyInt.SetContPov(directionMap["Left"], (uint)controllerNumber, 1); break;
-                    case 0x08: vJoyInt.SetContPov(directionMap["Right"], (uint)controllerNumber, 1); break;
-                    case 0x05: vJoyInt.SetContPov(directionMap["UpLeft"], (uint)controllerNumber, 1); break;
-                    case 0x06: vJoyInt.SetContPov(directionMap["DownLeft"], (uint)controllerNumber, 1); break;
-                    case 0x09: vJoyInt.SetContPov(directionMap["UpRight"], (uint)controllerNumber, 1); break;
-                    case 0x0A: vJoyInt.SetContPov(directionMap["DownRight"], (uint)controllerNumber, 1); break;
-                    default: vJoyInt.SetContPov(directionMap["Neutral"], (uint)controllerNumber, 1); break;
-                }
-            }
 
             // -----------------
             // Button Processing
@@ -818,36 +895,6 @@ namespace Xbox360WirelessChatpad
                     Keyboard.KeyPress(Keys.Enter);
 
             }
-            else
-            {
-                vJoyInt.SetBtn((dataPacket[7] & 0x10) > 0, (uint)controllerNumber, buttonMap["A"]);
-                vJoyInt.SetBtn((dataPacket[7] & 0x20) > 0, (uint)controllerNumber, buttonMap["B"]);
-                vJoyInt.SetBtn((dataPacket[7] & 0x40) > 0, (uint)controllerNumber, buttonMap["X"]);
-                vJoyInt.SetBtn((dataPacket[7] & 0x80) > 0, (uint)controllerNumber, buttonMap["Y"]);
-                vJoyInt.SetBtn((dataPacket[7] & 0x01) > 0, (uint)controllerNumber, buttonMap["LBump"]);
-                vJoyInt.SetBtn((dataPacket[7] & 0x02) > 0, (uint)controllerNumber, buttonMap["RBump"]);
-            }
-
-            vJoyInt.SetBtn((dataPacket[7] & 0x40) > 0, (uint)controllerNumber, buttonMap["X"]);
-            vJoyInt.SetBtn((dataPacket[7] & 0x80) > 0, (uint)controllerNumber, buttonMap["Y"]);
-            vJoyInt.SetBtn((dataPacket[6] & 0x10) > 0, (uint)controllerNumber, buttonMap["Start"]);
-            vJoyInt.SetBtn((dataPacket[6] & 0x20) > 0, (uint)controllerNumber, buttonMap["Back"]);
-            vJoyInt.SetBtn((dataPacket[6] & 0x40) > 0, (uint)controllerNumber, buttonMap["LStick"]);
-            vJoyInt.SetBtn((dataPacket[6] & 0x80) > 0, (uint)controllerNumber, buttonMap["RStick"]);
-            vJoyInt.SetBtn((dataPacket[7] & 0x04) > 0, (uint)controllerNumber, buttonMap["Guide"]);
-
-            // If in mouse mode use Left and Rught bumpers as navigationg shortcuts;
-            // otherwise set joystick buttons.
-            if (mouseModeFlag)
-            {
-                // [NO-OP] En modo mouse, LB/RB ya se manejan arriba como Ctrl/Alt (mantener).
-                // No dispares navegación ni pases a vJoy aquí.
-            }
-            else
-            {
-                vJoyInt.SetBtn((dataPacket[7] & 0x01) > 0, (uint)controllerNumber, buttonMap["LBump"]);
-                vJoyInt.SetBtn((dataPacket[7] & 0x02) > 0, (uint)controllerNumber, buttonMap["RBump"]);
-            }
 
             // ---------------
             // Axis Processing
@@ -863,11 +910,26 @@ namespace Xbox360WirelessChatpad
 
             leftTriggerValue = leftTrig;
 
+            // State that will be sent to the virtual Xbox 360 pad
+            ushort padButtons = 0;
+            short padLX = 0, padLY = 0, padRX = 0, padRY = 0;
+            byte padLT = 0, padRT = 0;
+
             // --- RT = ALT+TAB (en flanco) y mantener ALT mientras RT esté apretado ---
             bool rtPressed = rightTrig >= 50;         // mismo umbral que usas para triggers
             bool prevRtPressed = lastRightTrig >= 50;
+            bool rtAltTabEnabled = mouseModeFlag || !ALT_TAB_ONLY_IN_MOUSE_MODE;
 
-            if (rtPressed && !prevRtPressed)
+            if (!rtAltTabEnabled)
+            {
+                // Outside mouse mode RT belongs to the game; release Alt if it was held
+                if (altHeldByRT)
+                {
+                    Keyboard.KeyUp(Keys.LMenu);
+                    altHeldByRT = false;
+                }
+            }
+            else if (rtPressed && !prevRtPressed)
             {
                 // Si Alt no está aún mantenido por RT, bájalo y lanza Tab una vez
                 if (!altHeldByRT)
@@ -943,40 +1005,27 @@ namespace Xbox360WirelessChatpad
             }
             else
             {
-                // Set the left stick X and Y values
-                // Note: For some reason, the left stick Y axis is inverted, multiplied by -1 to fix
-                vJoyInt.SetAxis(leftX, (uint)controllerNumber, axisMap["LX"]);
-                vJoyInt.SetAxis(-leftY, (uint)controllerNumber, axisMap["LY"]);
+                // Normal mode: forward everything to the virtual Xbox 360 pad.
+                // Bytes 6 and 7 already use the XInput wButtons layout (bit 0x0800 is unused).
+                padButtons = (ushort)((b6 | (b7 << 8)) & 0xF7FF);
 
-                // Set the right stick X and Y values
-                vJoyInt.SetAxis(rightX, (uint)controllerNumber, axisMap["RX"]);
-                vJoyInt.SetAxis(rightY, (uint)controllerNumber, axisMap["RY"]);
+                // Raw stick values already follow the XInput convention (Y up = positive)
+                padLX = leftX;
+                padLY = leftY;
+                padRX = rightX;
+                padRY = rightY;
 
-                // If in FFXIV Mode the Left and Right Triggers are buttons otherwise
-                // they are separate axes.
-                if (triggerAsButton)
-                {
-                    // Left Trigger
-                    if (leftTrig >= 50)
-                        vJoyInt.SetBtn(true, (uint)controllerNumber, buttonMap["LTrig"]);
-                    else
-                        vJoyInt.SetBtn(false, (uint)controllerNumber, buttonMap["LTrig"]);
-
-                    // Right Trigger
-                    if (rightTrig >= 50)
-                        vJoyInt.SetBtn(true, (uint)controllerNumber, buttonMap["RTrig"]);
-                    else
-                        vJoyInt.SetBtn(false, (uint)controllerNumber, buttonMap["RTrig"]);
-                }
-                else
-                {
-                    // Left Trigger
-                    vJoyInt.SetAxis(leftTrig, (uint)controllerNumber, axisMap["LTrig"]);
-
-                    // Right Trigger
-                    vJoyInt.SetAxis(rightTrig, (uint)controllerNumber, axisMap["RTrig"]);
-                }
+                // "Triggers as Buttons" keeps its meaning: digital 0/255 instead of analog
+                padLT = triggerAsButton ? (byte)(leftTrig >= 50 ? 255 : 0) : (byte)leftTrig;
+                padRT = triggerAsButton ? (byte)(rightTrig >= 50 ? 255 : 0) : (byte)rightTrig;
             }
+
+            // In mouse mode the virtual pad stays neutral so games do not react to
+            // the desktop controls. Guide still goes through (Xbox Game Bar).
+            if (mouseModeFlag)
+                padButtons = (ushort)((b7 & 0x04) << 8);
+
+            SubmitPad(padButtons, padLX, padLY, padRX, padRY, padLT, padRT);
 
             // ------------------
             // Special Processing
@@ -1013,7 +1062,11 @@ namespace Xbox360WirelessChatpad
             // to the Wireless Receiver as long as it is attached.
             int bytesWritten;
 
-            ErrorCode ec = epWriter.Write(dataToSend, 2000, out bytesWritten);
+            ErrorCode ec;
+            lock (sendLock)
+            {
+                ec = epWriter.Write(dataToSend, 2000, out bytesWritten);
+            }
 
             if (ec != ErrorCode.None)
                 parentWindow.Invoke(new logCallback(parentWindow.logMessage),
@@ -1229,72 +1282,9 @@ namespace Xbox360WirelessChatpad
 
         public void configureGamepad(bool triggerAsBtn)
         {
-            // Updates the controller dictionaries and record the specified
-            // trigger type of either Button or Axis.
+            // Records whether the triggers are reported as buttons (digital 0/255)
+            // or as analog axes to the virtual Xbox 360 pad.
             triggerAsButton = triggerAsBtn;
-
-            if (triggerAsBtn)
-            {
-                buttonMap["A"]      = 3;
-                buttonMap["B"]      = 4;
-                buttonMap["X"]      = 1;
-                buttonMap["Y"]      = 2;
-                buttonMap["LStick"] = 9;
-                buttonMap["RStick"] = 10;
-                buttonMap["LBump"]  = 5;
-                buttonMap["RBump"]  = 6;
-                buttonMap["LTrig"]  = 7;
-                buttonMap["RTrig"]  = 8;
-                buttonMap["Back"]   = 11;
-                buttonMap["Start"]  = 12;
-                buttonMap["Guide"]  = 13;
-
-                directionMap["Neutral"]     = -1;
-                directionMap["Up"]          = 0;
-                directionMap["UpRight"]     = 4500;
-                directionMap["Right"]       = 9000;
-                directionMap["DownRight"]   = 13500;
-                directionMap["Down"]        = 18000;
-                directionMap["DownLeft"]    = 22500;
-                directionMap["Left"]        = 27000;
-                directionMap["UpLeft"]      = 31500;
-
-                axisMap["LX"] = HID_USAGES.HID_USAGE_X;
-                axisMap["LY"] = HID_USAGES.HID_USAGE_Y;
-                axisMap["RX"] = HID_USAGES.HID_USAGE_Z;
-                axisMap["RY"] = HID_USAGES.HID_USAGE_RZ;
-            }
-            else
-            {
-                buttonMap["A"]      = 1;
-                buttonMap["B"]      = 2;
-                buttonMap["X"]      = 3;
-                buttonMap["Y"]      = 4;
-                buttonMap["LStick"] = 9;
-                buttonMap["RStick"] = 10;
-                buttonMap["LBump"]  = 5;
-                buttonMap["RBump"]  = 6;
-                buttonMap["Back"]   = 7;
-                buttonMap["Start"]  = 8;
-                buttonMap["Guide"]  = 11;
-
-                directionMap["Neutral"]     = -1;
-                directionMap["Up"]          = 0;
-                directionMap["UpRight"]     = 4500;
-                directionMap["Right"]       = 9000;
-                directionMap["DownRight"]   = 13500;
-                directionMap["Down"]        = 18000;
-                directionMap["DownLeft"]    = 22500;
-                directionMap["Left"]        = 27000;
-                directionMap["UpLeft"]      = 31500;
-
-                axisMap["LX"]       = HID_USAGES.HID_USAGE_X;
-                axisMap["LY"]       = HID_USAGES.HID_USAGE_Y;
-                axisMap["RX"]       = HID_USAGES.HID_USAGE_RX;
-                axisMap["RY"]       = HID_USAGES.HID_USAGE_RY;
-                axisMap["LTrig"]    = HID_USAGES.HID_USAGE_Z;
-                axisMap["RTrig"]    = HID_USAGES.HID_USAGE_RZ;
-            }
         }
 
         public void startController()
@@ -1309,6 +1299,7 @@ namespace Xbox360WirelessChatpad
         {
             // Sends command to disable the controller
             sendData(controllerCommands["DisableController"]);
+            DisconnectPad();
             parentWindow.Invoke(new logCallback(parentWindow.logMessage),
                 "Disconnecting Xbox 360 Wireless Controller " + controllerNumber + ".");
         }
@@ -1508,9 +1499,7 @@ namespace Xbox360WirelessChatpad
 
             // When toggling mouse mode, some buttons will still be processed as being held down.
             // The buttons need to be set in the released position to stop this from occuring.
-            vJoyInt.SetBtn(false, (uint)controllerNumber, buttonMap["LBump"]);
-            vJoyInt.SetBtn(false, (uint)controllerNumber, buttonMap["RBump"]);
-            vJoyInt.SetBtn(false, (uint)controllerNumber, buttonMap["Back"]);
+            ResetPad();
 
             // Send Commands to Flash Green Modifier
             for (int i = 0; i < 3; i++)
@@ -1594,38 +1583,15 @@ namespace Xbox360WirelessChatpad
         private void resetComboButtons()
         {
             // When the controller disconnects using the button combo, the buttons are still
-            // processed as being pressed even when the controller is disconnected. The buttons
-            // must be set as released to stop this from occurring.
-            if (!mouseModeFlag)
-            {
-                if (triggerAsButton)
-                {
-                    vJoyInt.SetBtn(false, (uint)controllerNumber, buttonMap["LTrig"]);
-                    vJoyInt.SetBtn(false, (uint)controllerNumber, buttonMap["RTrig"]);
-                    vJoyInt.SetBtn(false, (uint)controllerNumber, buttonMap["Back"]);
-                }
-                else
-                {
-                    vJoyInt.SetAxis(0, (uint)controllerNumber, axisMap["LTrig"]);
-                    vJoyInt.SetAxis(0, (uint)controllerNumber, axisMap["RTrig"]);
-                    vJoyInt.SetBtn(false, (uint)controllerNumber, buttonMap["Back"]);
-                }
-            }
-            else
-            {
-                if (mouseModeFlag)
-                {
-                    vJoyInt.SetBtn(false, (uint)controllerNumber, buttonMap["Back"]);
-                    vJoyInt.SetBtn(false, (uint)controllerNumber, buttonMap["LBump"]);
-                    vJoyInt.SetBtn(false, (uint)controllerNumber, buttonMap["RBump"]);
-                }
-            }
+            // processed as being pressed even when the controller is disconnected. Releasing
+            // everything on the virtual pad stops this from occurring.
+            ResetPad();
         }
     }
 
-    class VjoyNotEnabledException : Exception
+    class ViGEmNotAvailableException : Exception
     {
-        internal VjoyNotEnabledException()
+        internal ViGEmNotAvailableException()
         {
         }
     }
