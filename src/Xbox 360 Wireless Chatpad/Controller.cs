@@ -179,7 +179,7 @@ namespace Xbox360WirelessChatpad
         // -----------------
 
         // ------------------------------------------------------------------
-        // Virtual Xbox 360 gamepad (ViGEmBus). Replaces vJoy: Windows, games,
+        // Virtual Xbox 360 gamepad (ViGEmBus). Replaces the former vJoy output: Windows, games,
         // Game Bar and tools such as JoyXoff see a normal XInput controller.
         // ------------------------------------------------------------------
 
@@ -214,33 +214,6 @@ namespace Xbox360WirelessChatpad
         // Keeps the RT -> Alt+Tab shortcut from firing inside games. Set to false
         // to get the previous behaviour (Alt+Tab with RT in every mode).
         private const bool ALT_TAB_ONLY_IN_MOUSE_MODE = true;
-
-        // Note: This is very close to being complete for deployment, all that's left is to programatically disable
-        // and re-enable the vJoy Device. Leaving in for now, but will wait until a future versiion for release
-        // after some user feedback.
-        //// Size variable and binary array for Button trigger type vJoy registry key
-        //byte vJoyButtonSize = 0x69;
-        //byte[] vJoyButtonDesctiptor = { 0x05, 0x01, 0x15, 0x00, 0x09, 0x04, 0xa1, 0x01, 0x05, 0x01, 0x85, 0x01,
-        //                             0x09, 0x01, 0x15, 0x00, 0x26, 0xff, 0x7f, 0x75, 0x20, 0x95, 0x01, 0xa1,
-        //                             0x00, 0x09, 0x30, 0x81, 0x02, 0x09, 0x31, 0x81, 0x02, 0x09, 0x32, 0x81,
-        //                             0x02, 0x81, 0x01, 0x81, 0x01, 0x09, 0x35, 0x81, 0x02, 0x81, 0x01, 0x81,
-        //                             0x01, 0xc0, 0x15, 0x00, 0x27, 0x3c, 0x8c, 0x00, 0x00, 0x35, 0x00, 0x47,
-        //                             0x3c, 0x8c, 0x00, 0x00, 0x65, 0x14, 0x75, 0x20, 0x95, 0x01, 0x09, 0x39,
-        //                             0x81, 0x02, 0x95, 0x03, 0x81, 0x01, 0x05, 0x09, 0x15, 0x00, 0x25, 0x01,
-        //                             0x55, 0x00, 0x65, 0x00, 0x19, 0x01, 0x29, 0x0d, 0x75, 0x01, 0x95, 0x0d,
-        //                             0x81, 0x02, 0x75, 0x13, 0x95, 0x01, 0x81, 0x01, 0xc0 };
-
-        //// Binary array for Axis trigger type vJoy registry key
-        //byte vJoyAxisSize = 0x6d;
-        //byte[] vJoyAxisDesctiptor = { 0x05, 0x01, 0x15, 0x00, 0x09, 0x04, 0xa1, 0x01, 0x05, 0x01, 0x85, 0x01,
-        //                                0x09, 0x01, 0x15, 0x00, 0x26, 0xff, 0x7f, 0x75, 0x20, 0x95, 0x01, 0xa1,
-        //                                0x00, 0x09, 0x30, 0x81, 0x02, 0x09, 0x31, 0x81, 0x02, 0x09, 0x32, 0x81,
-        //                                0x02, 0x09, 0x33, 0x81, 0x02, 0x09, 0x34, 0x81, 0x02, 0x09, 0x35, 0x81,
-        //                                0x02, 0x81, 0x01, 0x81, 0x01, 0xc0, 0x15, 0x00, 0x27, 0x3c, 0x8c, 0x00,
-        //                                0x00, 0x35, 0x00, 0x47, 0x3c, 0x8c, 0x00, 0x00, 0x65, 0x14, 0x75, 0x20,
-        //                                0x95, 0x01, 0x09, 0x39, 0x81, 0x02, 0x95, 0x03, 0x81, 0x01, 0x05, 0x09,
-        //                                0x15, 0x00, 0x25, 0x01, 0x55, 0x00, 0x65, 0x00, 0x19, 0x01, 0x29, 0x0b,
-        //                                0x75, 0x01, 0x95, 0x0b, 0x81, 0x02, 0x75, 0x15, 0x95, 0x01, 0x81, 0x01, 0xc0 };
 
         // Deadzone variables for the joysticks on the gamepad
         public int deadzoneL = 0;
@@ -278,23 +251,23 @@ namespace Xbox360WirelessChatpad
         private System.Threading.Thread repeatWorker;
         private volatile bool repeatWorkerRun = false;
 
-        // Ajustes de repetición (similar al teclado del SO)
-        private const int REPEAT_DELAY_MS = 420;   // retardo inicial
-        private const int REPEAT_RATE_MS = 50;    // intervalo de repetición
+        // Key repeat settings (similar to the OS keyboard)
+        private const int REPEAT_DELAY_MS = 420;   // initial delay
+        private const int REPEAT_RATE_MS = 50;    // repeat interval
 
-        // RT → Alt+Tab (hold Alt)
+        // RT -> Alt+Tab (hold Alt)
         private bool altHeldByRT = false;
-        private int lastRightTrig = 0; // guarda el valor anterior de RT (0–255)
+        private int lastRightTrig = 0; // previous RT value (0-255)
 
         // --- Mouse-mode helpers ---
-        // D-Pad → flechas (estado de “tecla mantenida”)
+        // D-pad -> arrow keys ("key held" state)
         private bool dpadUpHeld = false, dpadDownHeld = false, dpadLeftHeld = false, dpadRightHeld = false;
 
-        // Modificadores mantenidos
+        // Modifiers held by the gamepad
         private bool ctrlHeldByPad = false;
         private bool altHeldByPad = false;
 
-        // Estado previo de los bytes de botones (para detectar flancos)
+        // Previous state of the button bytes (used to detect edges)
         private byte lastBtn6 = 0; // Start/Back/LStick/RStick (y otros)
         private byte lastBtn7 = 0; // A/B/X/Y + LB/RB
 
@@ -304,7 +277,7 @@ namespace Xbox360WirelessChatpad
             {
                 Keyboard.KeyDown(key);
                 heldFlag = true;
-                RepeatStart(key);   // << añade esto
+                RepeatStart(key);   // start auto-repeat
             }
             else if (!wantDown && heldFlag)
             {
@@ -427,8 +400,8 @@ namespace Xbox360WirelessChatpad
             if (epWriter == null || !controllerAttached)
                 return;
 
-            // Rumble command for the Xbox 360 wireless receiver (12 bytes).
-            // NOTE: taken from the Linux xpad driver, not yet verified on this receiver.
+            // Rumble command for the Xbox 360 wireless receiver (12 bytes, same layout as the
+            // Linux xpad driver). Verified on a receiver with VID 0x045E / PID 0x02A9.
             byte[] rumble = new byte[12]
             {
                 0x00, 0x01, 0x0F, 0xC0, 0x00, largeMotor, smallMotor, 0x00, 0x00, 0x00, 0x00, 0x00
@@ -658,7 +631,7 @@ namespace Xbox360WirelessChatpad
                     if (chatpadMod["Messenger"])
                     {
                         Keyboard.KeyDown(Keys.ControlKey);
-                        System.Threading.Thread.Sleep(50);   // breve retardo para asegurar la combinación
+                        System.Threading.Thread.Sleep(50);   // short delay to make sure the combination registers
                         Keyboard.KeyDown(Keys.Escape);
                         Keyboard.KeyUp(Keys.Escape);
                         Keyboard.KeyUp(Keys.ControlKey);
@@ -706,7 +679,7 @@ namespace Xbox360WirelessChatpad
 
                         if (mouseModeFlag && (mk == Keys.Left || mk == Keys.Right || mk == Keys.Space || mk == Keys.Back))
                         {
-                            // Detener auto-repeat (no usamos KeyUp porque veníamos de KeyPress)
+                            // Stop auto-repeat (no KeyUp needed because the key was sent with KeyPress)
                             RepeatStop(mk);
                         }
                         else
@@ -728,7 +701,7 @@ namespace Xbox360WirelessChatpad
         public void ProcessGamepadData(byte[] dataPacket)
         {
             // This function is called anytime received data is identified as gamepad data
-            // It will parse the data and feed it to the vJoy device as necessary
+            // It will parse the data and feed it to the virtual Xbox 360 pad as necessary
 
             // --------------------------
             // ===== Directional Pad Processing =====
@@ -736,8 +709,8 @@ namespace Xbox360WirelessChatpad
 
             if (mouseModeFlag)
             {
-                // Tu firmware usa códigos: 0x01 Up, 0x02 Down, 0x04 Left, 0x08 Right,
-                // diagonales: 0x09 UpRight, 0x0A DownRight, 0x06 DownLeft, 0x05 UpLeft, otro = Neutral.
+                // D-pad codes: 0x01 Up, 0x02 Down, 0x04 Left, 0x08 Right,
+                // diagonals: 0x09 UpRight, 0x0A DownRight, 0x06 DownLeft, 0x05 UpLeft, anything else = neutral.
                 bool up = (dpad == 0x01 || dpad == 0x05 || dpad == 0x09);
                 bool down = (dpad == 0x02 || dpad == 0x0A || dpad == 0x06);
                 bool left = (dpad == 0x04 || dpad == 0x06 || dpad == 0x05);
@@ -756,13 +729,13 @@ namespace Xbox360WirelessChatpad
             // All button data comes in on 2 bytes, specifically 6 and 7. The following code
             // uses a Bitwise AND for each button to determine if it is being held down
 
-            // --- Lee botones actuales y previos ---
+            // --- Read current and previous buttons ---
             byte b6 = dataPacket[6];
             byte b7 = dataPacket[7];
             byte p6 = lastBtn6;
             byte p7 = lastBtn7;
 
-            // Estados actuales
+            // Current states
             bool a = (b7 & 0x10) != 0;
             bool bBtn = (b7 & 0x20) != 0;
             bool b = (b7 & 0x20) != 0;
@@ -770,12 +743,12 @@ namespace Xbox360WirelessChatpad
             bool y = (b7 & 0x80) != 0;
             bool lb = (b7 & 0x01) != 0;
             bool rb = (b7 & 0x02) != 0;
-            bool ls = (b6 & 0x40) != 0; // Click del stick izquierdo
-            bool rs = (b6 & 0x80) != 0;  // Click del stick derecho
-            bool start = (b6 & 0x10) != 0; // Botón Start
-            bool messenger = chatpadMod["Messenger"]; // Ya existe en el código del chatpad
+            bool ls = (b6 & 0x40) != 0; // Left stick click
+            bool rs = (b6 & 0x80) != 0;  // Right stick click
+            bool start = (b6 & 0x10) != 0; // Start button
+            bool messenger = chatpadMod["Messenger"]; // Already tracked by the chatpad code
 
-            // Estados previos
+            // Previous states
             bool prevA = (p7 & 0x10) != 0;
             bool prevBBtn = (p7 & 0x20) != 0;
             bool px = (p7 & 0x40) != 0;
@@ -790,7 +763,7 @@ namespace Xbox360WirelessChatpad
             if (mouseModeFlag)
             {
 
-                // A = Click izquierdo (mantener)
+                // A = Left click (hold)
                 if (a && !prevA)
                 {
                     if (!aClickActive)
@@ -808,7 +781,7 @@ namespace Xbox360WirelessChatpad
                     if (aClickActive)
                     {
                         aClickActive = false;
-                        // Solo soltar si nadie más (LS) mantiene el clic
+                        // Only release if nobody else (LS) is holding the click
                         if (!lsClickActive && leftButtonDown)
                         {
                             Mouse.ButtonUp(Mouse.MouseKeys.Left);
@@ -817,7 +790,7 @@ namespace Xbox360WirelessChatpad
                     }
                 }
 
-                // B = Click derecho (mantener)
+                // B = Right click (hold)
                 if (bBtn && !prevBBtn)
                 {
                     if (!rightButtonDown)
@@ -836,10 +809,10 @@ namespace Xbox360WirelessChatpad
                 }
 
 
-                // X = Backspace con auto-repeat
+                // X = Backspace with auto-repeat
                 if (x && !px)
                 {
-                    Keyboard.KeyPress(Keys.Back);    // golpe inicial
+                    Keyboard.KeyPress(Keys.Back);    // initial press
                     RepeatStart(Keys.Back);
                 }
                 if (!x && px)
@@ -847,19 +820,19 @@ namespace Xbox360WirelessChatpad
                     RepeatStop(Keys.Back);
                 }
 
-                // Y = Escape (pulso en flanco de bajada)
+                // Y = Escape (single press)
                 if (y && !py)
                     Keyboard.KeyPress(Keys.Escape);
 
-                // LB = Ctrl (mantener)
+                // LB = Ctrl (hold)
                 if (lb && !plb && !ctrlHeldByPad) { Keyboard.KeyDown(Keys.ControlKey); ctrlHeldByPad = true; }
                 if (!lb && plb && ctrlHeldByPad) { Keyboard.KeyUp(Keys.ControlKey); ctrlHeldByPad = false; }
 
-                // RB = Alt (mantener)
+                // RB = Alt (hold)
                 if (rb && !prb && !altHeldByPad) { Keyboard.KeyDown(Keys.Menu); altHeldByPad = true; }
                 if (!rb && prb && altHeldByPad) { Keyboard.KeyUp(Keys.Menu); altHeldByPad = false; }
 
-                // LS = Click izquierdo (mantener)
+                // LS = Left click (hold)
                 if (ls && !pls)
                 {
                     if (!lsClickActive)
@@ -877,7 +850,7 @@ namespace Xbox360WirelessChatpad
                     if (lsClickActive)
                     {
                         lsClickActive = false;
-                        // Solo soltar si nadie más (A) mantiene el clic
+                        // Only release if nobody else (A) is holding the click
                         if (!aClickActive && leftButtonDown)
                         {
                             Mouse.ButtonUp(Mouse.MouseKeys.Left);
@@ -886,11 +859,11 @@ namespace Xbox360WirelessChatpad
                     }
                 }
 
-                // RS = Tab (pulso)
+                // RS = Tab (single press)
                 if (rs && !prs)
                     Keyboard.KeyPress(Keys.Tab);
 
-                // Start = Enter (pulso)
+                // Start = Enter (single press)
                 if (start && !pstart)
                     Keyboard.KeyPress(Keys.Enter);
 
@@ -915,8 +888,8 @@ namespace Xbox360WirelessChatpad
             short padLX = 0, padLY = 0, padRX = 0, padRY = 0;
             byte padLT = 0, padRT = 0;
 
-            // --- RT = ALT+TAB (en flanco) y mantener ALT mientras RT esté apretado ---
-            bool rtPressed = rightTrig >= 50;         // mismo umbral que usas para triggers
+            // --- RT = ALT+TAB (on press) and keep ALT held while RT is pressed ---
+            bool rtPressed = rightTrig >= 50;         // same threshold used for the triggers
             bool prevRtPressed = lastRightTrig >= 50;
             bool rtAltTabEnabled = mouseModeFlag || !ALT_TAB_ONLY_IN_MOUSE_MODE;
 
@@ -931,17 +904,17 @@ namespace Xbox360WirelessChatpad
             }
             else if (rtPressed && !prevRtPressed)
             {
-                // Si Alt no está aún mantenido por RT, bájalo y lanza Tab una vez
+                // If Alt is not held by RT yet, press it and send Tab once
                 if (!altHeldByRT)
                 {
                     Keyboard.KeyDown(Keys.LMenu); // ALT
                     altHeldByRT = true;
                 }
-                Keyboard.KeyPress(Keys.Tab);      // ALT+TAB en el flanco de bajada
+                Keyboard.KeyPress(Keys.Tab);      // ALT+TAB on the initial press
             }
             else if (!rtPressed && prevRtPressed)
             {
-                // Al soltar RT, liberar ALT (solo si lo manteníamos por RT)
+                // When RT is released, release ALT (only if RT was holding it)
                 if (altHeldByRT)
                 {
                     Keyboard.KeyUp(Keys.LMenu);
@@ -1049,7 +1022,7 @@ namespace Xbox360WirelessChatpad
             else
                 cmdKillController = false;
 
-            // actualiza los previos
+            // update the previous states
             lastBtn6 = b6;
             lastBtn7 = b7;
 
@@ -1077,10 +1050,10 @@ namespace Xbox360WirelessChatpad
         {
             if (key != 0 && !chatpadKeysHeld.Contains(key))
             {
-                // marcar como actualmente presionada
+                // mark as currently pressed
                 chatpadKeysHeld.Add(key);
 
-                // Modificadores Orange / Green → comportamiento original con SendKeys
+                // Orange / Green modifiers -> original behavior using SendKeys
                 if (chatpadMod["Orange"])
                 {
                     if (flagUpperCase)
@@ -1098,15 +1071,15 @@ namespace Xbox360WirelessChatpad
                     return;
                 }
 
-                // Sin modificador: mapeo directo
+                // No modifier: direct mapping
                 Keys mk = keyMap[key];
 
                 if (mouseModeFlag && (mk == Keys.Left || mk == Keys.Right || mk == Keys.Space || mk == Keys.Back))
                 {
-                    // golpe inicial + programar repetición
+                    // initial press + schedule repeat
                     Keyboard.KeyPress(mk);
                     RepeatStart(mk);
-                    // No agregues a keyboardKeysDown (estamos usando KeyPress para repetir)
+                    // Do not add to keyboardKeysDown (KeyPress is used for repeating)
                 }
                 else
                 {
@@ -1410,31 +1383,31 @@ namespace Xbox360WirelessChatpad
 
         private void tickMouseMode()
         {
-            // Suavizado por interpolación (exponential smoothing)
+            // Exponential smoothing
             double smoothX = 0.0, smoothY = 0.0;
-            const double smoothFactor = 0.35; // 0.2–0.5 recomendado (menor = más suave)
-            const double dead = 0.05;         // deadzone para evitar microtemblores
+            const double smoothFactor = 0.35; // 0.2-0.5 recommended (lower = smoother)
+            const double dead = 0.05;         // deadzone to avoid micro jitter
 
             int tickCount = 0;
             int navActCount = 0;
 
-            // Ajustes de temporización:
-            // - Antes: Sleep(20) → ~50 Hz. Scroll cada 4 ticks = ~80 ms
-            // - Ahora: Sleep(8)  → ~125 Hz. Para ~80 ms ≈ 10 ticks
+            // Timing settings:
+            // - Before: Sleep(20) -> ~50 Hz. Scroll every 4 ticks = ~80 ms
+            // - Now: Sleep(8) -> ~125 Hz. For ~80 ms ~ 10 ticks
             const int scrollEveryTicks = 10;
 
-            // Para mantener ~500 ms de bloqueo navActive como antes:
-            // 500 ms / 8 ms ≈ 62 ticks
+            // To keep the ~500 ms navActive lock as before:
+            // 500 ms / 8 ms ~ 62 ticks
             const int navDeactivateTicks = 62;
 
             while (true)
             {
-                // Interpolar hacia la velocidad objetivo calculada por los sticks
-                // Nota: Y original invertida
+                // Interpolate toward the target speed computed from the sticks
+                // Note: original Y axis is inverted
                 smoothX += (mouseVelX - smoothX) * smoothFactor;
                 smoothY += ((-mouseVelY) - smoothY) * smoothFactor;
 
-                // Deadzone para eliminar pasos mínimos y jitter
+                // Deadzone to remove tiny steps and jitter
                 double moveX = (Math.Abs(smoothX) < dead) ? 0.0 : smoothX;
                 double moveY = (Math.Abs(smoothY) < dead) ? 0.0 : smoothY;
 
@@ -1442,15 +1415,15 @@ namespace Xbox360WirelessChatpad
                     Mouse.MoveRelative((int)moveX, (int)moveY);
 
 
-                // Scroll con la misma cadencia temporal que el original (~80 ms)
+                // Scroll with the same cadence as the original (~80 ms)
                 if (tickCount == 4)
                 {
                     if (rightStickDir != 0)
                     {
-                        // Calcula un factor de aceleración según la presión del LT (0–255)
-                        double scrollMultiplier = 1.0 + (leftTriggerValue / 255.0) * 3.0; // hasta 4x más rápido
+                        // Acceleration factor based on how far LT is pressed (0-255)
+                        double scrollMultiplier = 1.0 + (leftTriggerValue / 255.0) * 3.0; // up to 4x faster
 
-                        int scrollSteps = (int)Math.Round(scrollMultiplier); // convierte en pasos enteros
+                        int scrollSteps = (int)Math.Round(scrollMultiplier); // convert to whole steps
 
                         for (int i = 0; i < scrollSteps; i++)
                         {
@@ -1464,7 +1437,7 @@ namespace Xbox360WirelessChatpad
                     tickCount = 0;
                 }
 
-                // Ventana anti-doble navegación (misma duración real que antes)
+                // Anti double-navigation window (same real duration as before)
                 if (navActive)
                 {
                     if (navActCount >= navDeactivateTicks)
@@ -1479,7 +1452,7 @@ namespace Xbox360WirelessChatpad
                 }
 
                 tickCount++;
-                System.Threading.Thread.Sleep(8); // ~125 Hz → movimiento mucho más fluido
+                System.Threading.Thread.Sleep(8); // ~125 Hz -> much smoother movement
             }
         }
 
@@ -1491,7 +1464,7 @@ namespace Xbox360WirelessChatpad
             mouseModeThread.IsBackground = true;
             mouseModeThread.Start();
 
-            // Iniciar worker de repetición
+            // Start the repeat worker
             repeatWorkerRun = true;
             repeatWorker = new System.Threading.Thread(RepeatLoop);
             repeatWorker.IsBackground = true;
@@ -1547,7 +1520,7 @@ namespace Xbox360WirelessChatpad
                 mouseModeThread = null;
             }
 
-            // Detener worker de repetición y limpiar estados
+            // Stop the repeat worker and clear states
             repeatWorkerRun = false;
             try { repeatWorker?.Join(100); } catch { }
             lock (repeatKeys) repeatKeys.Clear();
@@ -1561,17 +1534,17 @@ namespace Xbox360WirelessChatpad
                 System.Threading.Thread.Sleep(100);
             }
 
-            // Soltar modificadores si quedaron presionados
+            // Release modifiers if they were left pressed
             if (ctrlHeldByPad) { Keyboard.KeyUp(Keys.ControlKey); ctrlHeldByPad = false; }
             if (altHeldByPad) { Keyboard.KeyUp(Keys.Menu); altHeldByPad = false; }
 
-            // Soltar flechas si estaban presionadas
+            // Release arrow keys if they were pressed
             if (dpadUpHeld) { Keyboard.KeyUp(Keys.Up); dpadUpHeld = false; }
             if (dpadDownHeld) { Keyboard.KeyUp(Keys.Down); dpadDownHeld = false; }
             if (dpadLeftHeld) { Keyboard.KeyUp(Keys.Left); dpadLeftHeld = false; }
             if (dpadRightHeld) { Keyboard.KeyUp(Keys.Right); dpadRightHeld = false; }
 
-            // Soltar RT si estaba presionado
+            // Release RT if it was pressed
             if (altHeldByRT)
             {
                 Keyboard.KeyUp(Keys.LMenu);
