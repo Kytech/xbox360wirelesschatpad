@@ -1,191 +1,340 @@
-#Xbox 360 Wireless Chatpad — ViGEm Edition
+# Xbox 360 Wireless Chatpad — ViGEm Edition
 
-Use your Xbox 360 wireless controller with its Chatpad on a Windows PC, through an Xbox 360 wireless receiver plugged into USB.
+Use your Xbox 360 wireless controller and Chatpad on Windows 10/11.
 
-⌨️ The Chatpad works as a keyboard in any program.
-🎮 The controller works as a regular Xbox 360 controller in games and emulators, with rumble and the Guide button, which opens the Xbox Game Bar.
-🔌 Compatible with other programs such as JoyXoff, because Windows sees a standard Xbox 360 controller. Some commands are lost in that case.
-🖱️ Mouse mode to control Windows with the controller.
+This application allows you to use the original Xbox 360 Wireless Chatpad as a keyboard while keeping full Xbox 360 controller functionality for games and emulators.
 
-[!NOTE] This is a modified version of Kytech/xbox360wirelesschatpad. The base of the project is the work of its original authors (see Credits).
+### Main Features
 
-Table of contents
-Quick summary
-What you need
-Installation
-Everyday use
-Using it with other programs (JoyXoff, etc.)
-Settings for each controller
-Special commands
-Mouse mode controls
-Chatpad
-Common problems
-Going back to normal
-Credits and license
-Quick summary
-Download the program.
-Install ViGEmBus.
-Change the receiver's driver with Zadig.
-Open the program and hold the Guide button on the controller.
+- ⌨️ **Chatpad Support:** Use the Chatpad as a regular Windows keyboard.
+- 🎮 **Controller Support:** Play games and use emulators with a virtual Xbox 360 controller (XInput).
+- 🔊 **Rumble Support:** Controller vibration in compatible games.
+- 🔌 **Receiver Compatibility:** Supports official Xbox 360 wireless receivers and original console receivers adapted for PC.
+- 🖱️ **Mouse Mode:** Control the Windows desktop using the controller.
+- ⚡ **Smooth Mouse Movement:** Improved cursor movement and scrolling.
+- ⌨️ **Keyboard Shortcuts:** Use controller buttons for Ctrl, Alt, Tab, Enter and other common commands.
+- 🔁 **Auto-Repeat:** Automatically repeats supported keys while holding them.
+- ⚙️ **Custom Settings:** Configure keyboard layout, analog deadzones and trigger behavior.
 
-You do steps 1 to 3 only once. After that, you just open the program and press Guide.
+> [!NOTE]
+> This is a modified version of [Kytech/xbox360wirelesschatpad](https://github.com/Kytech/xbox360wirelesschatpad), based on the work of its original authors and contributors.
 
-What you need
-What	Details
-A PC with Windows 10 or 11	It already includes what is needed to run the program
-Xbox 360 wireless receiver	Plugged into USB
-Xbox 360 wireless controller	With its Chatpad if you want to use the keyboard
-Xbox 360 Wireless Chatpad	The program. Download it from Releases
-ViGEmBus	Creates the virtual controller. Download
-Zadig	Changes the receiver's driver. Download
-Step-by-step installation
-Step 1: download the program
-Go to Releases and download the compressed file of the latest version.
-Extract it to a permanent folder, for example C:\Programs\Xbox360Chatpad.
-Keep the whole folder. The .exe needs the files next to it, so don't move it on its own.
+---
 
-[!TIP] If Windows shows "Windows protected your PC" when you open it, click More info and then Run anyway.
+## 1. Requirements
 
-Step 2: install ViGEmBus
-Go to the ViGEmBus releases page and download the ViGEmBus_Setup_...exe installer.
-Open it and follow the wizard.
-Restart your PC if asked.
+| Component | Description |
+|---|---|
+| Windows 10 / 11 | Required operating system |
+| Xbox 360 Wireless Receiver | Official receiver or console receiver adapted for PC |
+| Xbox 360 Wireless Controller | Required |
+| Xbox 360 Wireless Chatpad | Optional, for keyboard functionality |
+| ViGEmBus | Creates the virtual Xbox 360 controller |
+| Zadig | Configures the receiver driver |
 
-[!NOTE] ViGEmBus no longer receives updates, but it still works on Windows 10 and 11.
+---
 
-Step 3: change the receiver's driver with Zadig
+## 2. Installation
 
-This step lets the program read the receiver. You only do it once.
+You only need to complete these steps once.
 
-Plug the receiver into USB.
-Open Zadig as administrator (right-click → Run as administrator).
-In the Options menu, enable List All Devices.
-In the top list, choose the receiver. It must show the ID 045E 02A9 (or 045E 0719). It is usually named Xbox 360 Controller for Windows.
-In the box on the right, choose libusb-win32.
-Click Replace Driver and wait for it to finish.
+### Step 1 — Download
 
-[!IMPORTANT]
+1. Go to [Releases](../../releases).
+2. Download the latest ZIP package.
+3. Extract all files into a permanent folder, for example:
 
-Choose only the Xbox receiver. If you pick another device, that device will stop working.
-Do not use WinUSB or libusbK. The program does not work with them.
-If Zadig already shows libusb0 as the current driver, do not click Replace Driver again.
+   `C:\Programs\Xbox360Chatpad`
 
-After this step, Windows no longer sees the receiver as a regular controller. This is expected: from now on the controller works through the program.
+Keep all files together. Do not move the executable separately.
 
-Step 4: first connection
-With the receiver plugged in, open Xbox 360 Wireless Chatpad.exe.
-The log in the window should show "Xbox 360 Wireless Receiver Connected".
-Hold the Guide button on the controller until "Controller 1 Connected" appears.
-Test the Chatpad by typing in the "Test Chatpad Here" box.
-Test the controller: press Win+R, type joy.cpl and open the properties of the Xbox 360 controller.
-Everyday use
-Plug in the receiver and open the program.
-Hold the Guide button on the controller.
-Play or work. The program must stay open.
+### Step 2 — Install ViGEmBus
 
-When you minimize it, it goes to the system tray, next to the clock. To close it completely, do it from that icon.
+1. Download the installer from [ViGEmBus Releases](https://github.com/ViGEm/ViGEmBus/releases).
+2. Run `ViGEmBus_Setup_...exe`.
+3. Follow the installation instructions.
+4. Restart Windows if requested.
 
-Playing
+### Step 3 — Configure the Wireless Receiver
 
-With mouse mode off, the controller behaves like a regular Xbox 360 controller:
+1. Connect the wireless receiver.
+2. Download and open [Zadig](https://zadig.akeo.ie/) as Administrator.
+3. Open **Options → List All Devices**.
+4. Select your Xbox 360 Wireless Receiver.
+5. Verify its USB ID:
+   - `045E:02A9`
+   - `045E:0719`
+6. Select **libusb-win32** as the driver.
+7. Click **Replace Driver**.
 
-Games and emulators recognize it.
-Rumble works on its own when the game asks for it. Some emulators don't send it; if it doesn't vibrate, check the emulator's rumble settings.
-The Guide button opens the Xbox Game Bar.
-Programs like JoyXoff see it as an ordinary Xbox 360 controller.
+> [!CAUTION]
+> Select only the Xbox 360 Wireless Receiver. Installing the wrong driver may affect other devices.
+>
+> Do not select WinUSB or libusbK.
+>
+> If the receiver already uses `libusb0`, do not replace the driver again.
 
-[!TIP] If the controller moves the cursor instead of controlling the game, it is in mouse mode. Hold LB + RB + Back for 1.5 seconds to turn it off.
+### Step 4 — Connect Your Controller
 
-Using it with other programs (JoyXoff, etc.)
+1. Open `Xbox 360 Wireless Chatpad.exe`.
+2. Check that the log displays:
 
-Since Windows sees a standard Xbox 360 controller, other programs that read controllers can use it: JoyXoff, game launchers, emulators and similar tools.
+   `Xbox 360 Wireless Receiver Connected`
 
-[!WARNING] The trade-off is that some of this program's own commands are lost when you combine it with another program. The program's desktop shortcuts and another program's mapping cannot control the same controller at the same time.
+3. Hold the Xbox Guide button until you see:
 
-Mode	What this program does	What other programs receive
-Game mode (Mouse Mode off)	Sends the whole controller to the virtual Xbox 360. Its desktop shortcuts are off, including RT = Alt+Tab	The full controller
-Mouse mode (on)	Controls the desktop with its own shortcuts. The virtual controller stays idle	Nothing, except the Guide button
-Chatpad (either mode)	Works as a keyboard	Not affected
+   `Controller 1 Connected`
 
-The special commands (turn mouse mode on/off and power off the controller) work in both modes. In game mode, the buttons you hold for them also reach the game.
+4. Test the Chatpad using the **Test Chatpad Here** box.
 
-[!IMPORTANT] Recommended: use it on its own. The best experience is to use the program independently:
+**Installation complete!** You can now use your controller and Chatpad.
 
-Mouse mode for the desktop, with the built-in shortcuts (Ctrl, Alt, Backspace, Escape, Tab, Enter, Alt+Tab and arrow keys).
-Chatpad as the keyboard.
-Game mode for games and emulators.
+---
 
-Use another program like JoyXoff only when you need its own mapping, and keep in mind that the mouse mode controls will not be available while you do.
+## 3. Everyday Use
 
-Settings for each controller
-Setting	What it does
-Mouse Mode	Turns mouse mode on or off
-Triggers as Buttons	Sends the triggers as all-or-nothing buttons. Untick it if the game needs analog triggers, such as in racing or shooting games
-Analog Deadzones	Deadzone of each stick (18% by default). If the game already applies its own, set it to 0
-Keyboard Type	Chatpad layout: QWERTY, QWERTZ or AZERTY
+After installation, simply:
 
-Your settings are saved for next time.
+1. Connect the wireless receiver.
+2. Open the application.
+3. Press the Guide button to connect your controller.
+4. Start playing or using the Chatpad.
 
-Special commands
-Action	How
-Connect the controller	Hold Guide
-Turn mouse mode on or off	Hold LB + RB + Back for 1.5 s. The Chatpad flashes green when turned on and orange when turned off
-Power off the controller (the program stays open)	Hold LT + RT + Back for 3 s. To reconnect, press Guide
-Mouse mode controls
+**Keep the application running while using the controller.**
 
-Use it to control Windows without a keyboard or mouse. While it is active, the controller does not act in games.
+When minimized, the application moves to the Windows system tray, next to the clock. Right-click its icon to close it completely.
 
-Control	Action
-Left stick	Move the cursor
-LT pressed	Cursor at double speed and faster scrolling
-Right stick (up/down)	Scroll the page up and down
-A or left stick click	Left click (can be held)
-B	Right click (can be held)
-X	Backspace, with repeat
-Y	Escape
-LB / RB	Ctrl / Alt while held
-Right stick click	Tab
-Start	Enter
-RT	Alt+Tab to switch windows. While held, Alt stays pressed
-D-pad	Arrow keys
-Guide	Xbox Guide button (opens the Game Bar)
-Chatpad
-Key	Effect
-Shift	Capital letters
-Orange + Shift	Turns Caps Lock on or off (its LED lights up)
-Green + 1…0	Home, End, Page Up, Page Down, Insert, Delete, Scroll Lock, Break, F11, F12
-Orange + 1…0	F1 … F10
-Green / Orange + letter	Symbols and accented letters depending on the layout (for example, Orange + N = ñ on QWERTY)
-Orange + Green	Alt+Tab
-Messenger	Opens the Start menu
+### Controller Modes
 
-The Chatpad LEDs follow the state of Green, Orange, Messenger and Caps Lock.
+| Mode | Function |
+|---|---|
+| Game Mode | Controller works as a standard Xbox 360 controller in games and emulators. |
+| Mouse Mode | Controller controls the Windows desktop instead of sending gameplay input. |
+| Chatpad | Works as a keyboard in both modes. |
 
-Common problems
-<details> <summary><b>Click to expand the troubleshooting table</b></summary>
-What happens	What to do
-"Wireless Receiver Not Found" appears	The receiver still uses the Windows driver. Repeat step 3 with Zadig
-A warning says ViGEmBus is not installed or not running	Repeat step 2 and restart your PC
-The controller doesn't connect	Hold Guide longer and check that the program is open
-The controller doesn't show up in joy.cpl	Check that the controller connected and the program didn't close
-In a game, the triggers are not analog	Untick "Triggers as Buttons"
-The controller moves the cursor and doesn't control the game	It is in mouse mode: hold LB + RB + Back for 1.5 s
-No rumble in an emulator	Check the emulator's rumble settings
-</details>
-Going back to normal
+The Guide button opens Xbox Game Bar.
 
-If you stop using the program and want the receiver to work with Windows again:
+---
 
-Open Device Manager.
-Find the receiver, right-click it and choose Uninstall device.
-Tick Delete the driver software for this device and confirm.
-Unplug the receiver and plug it back in.
+## 4. Controller Commands
 
-The controller will work as before with Windows, but the Chatpad will stop being read.
+The following commands are available in Mouse Mode.
 
-Credits and license
+### Mouse and Navigation
 
-Based on the work of Ryan, Brandon, SkyAG / ksbarnes and Kytech. Uses ViGEmBus by Nefarius, LibUsbDotNet and libusb-win32.
+| Button | Function |
+|---|---|
+| Left Stick | Move mouse cursor |
+| Right Stick ↑ / ↓ | Scroll up / down |
+| LT (Hold) | Increase cursor and scrolling speed |
+| A / LS Click | Left mouse click |
+| B | Right mouse click |
+| D-Pad | Arrow keys |
+| RS Click | Tab |
+
+### Keyboard and Windows Shortcuts
+
+| Button | Function |
+|---|---|
+| X | Backspace (Auto-Repeat) |
+| Y | Escape |
+| Start | Enter |
+| LB (Hold) | Ctrl |
+| RB (Hold) | Alt |
+| RT | Alt + Tab |
+| Guide | Xbox Game Bar |
+
+### Special Controller Commands
+
+| Combination | Action | Hold Time |
+|---|---|---|
+| Guide | Connect controller | Until connected |
+| LB + RB + Back | Toggle Mouse / Game Mode | 1.5 seconds |
+| LT + RT + Back | Power off controller | 3 seconds |
+
+**Mouse Mode indicators:**
+- Green flashing: Mouse Mode enabled.
+- Orange flashing: Mouse Mode disabled.
+
+---
+
+## 5. Keyboard Shortcuts
+
+LB and RB can act as keyboard modifier keys while Mouse Mode is active.
+
+### LB — Ctrl (Hold)
+
+| Combination | Action |
+|---|---|
+| LB + C | Copy |
+| LB + V | Paste |
+| LB + X | Cut |
+| LB + Z | Undo |
+| LB + Y | Redo |
+| LB + A | Select All |
+| LB + S | Save |
+| LB + P | Print |
+| LB + F | Find |
+| LB + T | New Tab |
+| LB + W | Close Tab |
+| LB + Shift + T | Reopen Closed Tab |
+
+### RB — Alt (Hold)
+
+| Combination | Action |
+|---|---|
+| RB + Tab | Switch between windows |
+| RB + Orange + 4 | Close Window (Alt + F4) |
+| RB + Space | Open Window Menu (Alt + Space) |
+| RB + Arrow Keys | Navigate menus |
+| RB + Enter | Alt + Enter |
+
+---
+
+## 6. Chatpad Special Keys
+
+The Green and Orange modifier keys provide additional functions on the numeric row.
+
+### 🟢 Green Modifier
+
+| Combination | Function |
+|---|---|
+| Green + 1 | Home |
+| Green + 2 | End |
+| Green + 3 | Page Up |
+| Green + 4 | Page Down |
+| Green + 5 | Insert |
+| Green + 6 | Delete |
+| Green + 7 | Scroll Lock |
+| Green + 8 | Break |
+| Green + 9 | F11 |
+| Green + 0 | F12 |
+
+### 🟠 Orange Modifier
+
+| Combination | Function |
+|---|---|
+| Orange + 1 | F1 |
+| Orange + 2 | F2 |
+| Orange + 3 | F3 |
+| Orange + 4 | F4 |
+| Orange + 5 | F5 |
+| Orange + 6 | F6 |
+| Orange + 7 | F7 |
+| Orange + 8 | F8 |
+| Orange + 9 | F9 |
+| Orange + 0 | F10 |
+
+### Other Chatpad Commands
+
+| Combination | Function |
+|---|---|
+| Shift + Letter | Capital letters |
+| Orange + Shift | Toggle Caps Lock |
+| Green / Orange + Letter | Additional symbols and accented characters |
+| Orange + N | ñ (QWERTY layout) |
+| Orange + Green | Alt + Tab |
+| Messenger | Open Windows Start Menu |
+
+The Chatpad LEDs indicate the status of Green, Orange, Messenger and Caps Lock.
+
+---
+
+## 7. Auto-Repeat
+
+The following keys automatically repeat while held:
+
+| Input | Repeated Function |
+|---|---|
+| Chatpad Space | Space |
+| Chatpad Backspace | Backspace |
+| Chatpad Left / Right | Arrow keys |
+| D-Pad | Directional arrow keys |
+| Controller X | Backspace / Delete command |
+
+Useful for continuous navigation and text editing.
+
+---
+
+## 8. Controller Settings
+
+Settings are saved automatically for future sessions.
+
+| Setting | Description |
+|---|---|
+| Mouse Mode | Enable or disable desktop control. |
+| Triggers as Buttons | Converts triggers into digital buttons. Disable for analog trigger support in games. |
+| Analog Deadzones | Adjust stick deadzones (18% default). Set to 0% if the game handles deadzones itself. |
+| Keyboard Type | Select QWERTY, QWERTZ or AZERTY. |
+
+---
+
+## 9. Using Other Programs
+
+The virtual Xbox 360 controller is compatible with other XInput applications, including:
+
+- JoyXoff
+- Game launchers
+- Emulators
+- Other controller-mapping software
+
+> [!IMPORTANT]
+> When using external controller-mapping software, the virtual controller is available to that application in Game Mode. However, built-in desktop shortcuts are disabled. Mouse Mode controls and external mappings cannot be used simultaneously.
+
+---
+
+## 10. Troubleshooting
+
+| Problem | Solution |
+|---|---|
+| Wireless Receiver Not Found | Check the receiver driver in Zadig. It must use libusb-win32. |
+| ViGEmBus Not Installed | Install ViGEmBus and restart Windows. |
+| Controller Does Not Connect | Check the receiver and hold Guide. |
+| Controller Not Detected in Games | Make sure the application is running and the controller is connected. |
+| Cursor Moves Instead of Controlling Games | Disable Mouse Mode using LB + RB + Back for 1.5 seconds. |
+| Triggers Are Not Analog | Disable Triggers as Buttons in settings. |
+| No Rumble | Check the game's or emulator's vibration settings. |
+| Keyboard Shortcuts Do Not Work | Make sure Mouse Mode is enabled and the modifier button is held. |
+
+---
+
+## 11. Restore the Original Receiver Driver
+
+To return the receiver to its normal Windows functionality:
+
+1. Open **Device Manager**.
+2. Find the Xbox 360 Wireless Receiver.
+3. Right-click and select **Uninstall device**.
+4. Select **Delete the driver software for this device**, if available.
+5. Disconnect and reconnect the receiver.
+
+Windows should reinstall its original driver.
+
+> [!NOTE]
+> The controller will work normally again, but the Chatpad will no longer be accessible through this application.
+
+---
+
+## 12. Credits and License
+
+Based on the work of:
+
+- Ryan
+- Brandon
+- SkyAG / ksbarnes
+- Kytech
+
+Libraries and dependencies:
+
+- [ViGEmBus](https://github.com/ViGEm/ViGEmBus) by Nefarius.
+- [LibUsbDotNet](https://github.com/LibUsbDotNet/LibUsbDotNet).
+- [libusb-win32](https://sourceforge.net/projects/libusb-win32/).
+
+See [LICENSE](LICENSE) for licensing information.
+
+Free and open-source software, provided **AS IS**, without warranty of any kind. Use at your own risk.
+
+This project is not affiliated with, endorsed by or sponsored by Microsoft or Xbox.
 
 <!-- TODO: add the author and link of the "Productivity Mode" variant this version is built on -->
 
