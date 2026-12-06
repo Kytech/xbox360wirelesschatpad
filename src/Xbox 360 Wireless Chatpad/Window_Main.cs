@@ -18,6 +18,25 @@ namespace Xbox360WirelessChatpad
         // Gamepad (Joystick and Buttons) and a Chatpad (Attached Keyboard)
         private Controller[] xboxControllers = new Controller[4];
 
+        // Last known connection state of each controller (index 1 to 4), used to show the
+        // connection notification only when the state actually changes
+        private bool[] controllerConnectedState = new bool[5];
+
+        // True while the window must stay hidden at startup: the program was started with
+        // /minimized, or the "Start in background" option is enabled. The program then runs
+        // from the system tray without ever showing its window.
+        private bool startHidden = false;
+
+        // The startup logic (configuration + receiver connection) normally runs when the window
+        // is shown for the first time (Load event). When starting hidden it runs without it.
+        private bool startupDone = false;
+
+        public Window_Main(bool startMinimized) : this()
+        {
+            if (startMinimized)
+                startHidden = true;
+        }
+
         public Window_Main()
         {
             try
@@ -28,9 +47,9 @@ namespace Xbox360WirelessChatpad
                 xboxControllers[2] = new Controller(this);
                 xboxControllers[3] = new Controller(this);
             }
-            catch (VjoyNotEnabledException)
+            catch (ViGEmNotAvailableException)
             {
-                MessageBox.Show("Xbox 360 Wireless Chatpad could not be loaded.\n\nThe vJoy driver is not enabled or it is not installed. You can enable vJoy using the \"Configure vJoy\" tool or go to https://github.com/KytechN24/xbox360wirelesschatpad for more information on how to install and configure vJoy for this application.",
+                MessageBox.Show("Xbox 360 Wireless Chatpad could not be loaded.\n\nThe ViGEmBus driver is not installed or is not running. Install ViGEmBus (virtual Xbox 360 gamepad driver) and start the application again.",
                     "Xbox 360 Wireless Chatpad Error",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
@@ -39,10 +58,97 @@ namespace Xbox360WirelessChatpad
 
             // Initialize the Form Components
             InitializeComponent();
+
+            // Add the options to the System Tray menu
+            InitializeNotificationMenu();
+
+            // Start hidden if the user enabled "Start in background"
+            startHidden = Properties.Settings.Default.startInBackground;
+        }
+
+        private void InitializeNotificationMenu()
+        {
+            ToolStripMenuItem backgroundItem = new ToolStripMenuItem("Start in background");
+            backgroundItem.CheckOnClick = true;
+            backgroundItem.Checked = Properties.Settings.Default.startInBackground;
+            backgroundItem.CheckedChanged += delegate
+            {
+                Properties.Settings.Default.startInBackground = backgroundItem.Checked;
+                Properties.Settings.Default.Save();
+            };
+
+            ToolStripMenuItem notifyItem = new ToolStripMenuItem("Connection notifications");
+            notifyItem.CheckOnClick = true;
+            notifyItem.Checked = Properties.Settings.Default.showNotifications;
+
+            ToolStripMenuItem soundItem = new ToolStripMenuItem("Notification sound");
+            soundItem.CheckOnClick = true;
+            soundItem.Checked = Properties.Settings.Default.notificationSound;
+            soundItem.Enabled = notifyItem.Checked;
+
+            ToolStripMenuItem testItem = new ToolStripMenuItem("Test notification");
+
+            notifyItem.CheckedChanged += delegate
+            {
+                Properties.Settings.Default.showNotifications = notifyItem.Checked;
+                soundItem.Enabled = notifyItem.Checked;
+                Properties.Settings.Default.Save();
+            };
+
+            soundItem.CheckedChanged += delegate
+            {
+                Properties.Settings.Default.notificationSound = soundItem.Checked;
+                Properties.Settings.Default.Save();
+            };
+
+            testItem.Click += delegate
+            {
+                // Preview, regardless of the "Connection notifications" option
+                ConnectionPopup.ShowNotification(1, true, Properties.Settings.Default.notificationSound);
+            };
+
+            trayIconMenu.Items.Insert(0, backgroundItem);
+            trayIconMenu.Items.Insert(1, notifyItem);
+            trayIconMenu.Items.Insert(2, soundItem);
+            trayIconMenu.Items.Insert(3, testItem);
+            trayIconMenu.Items.Insert(4, new ToolStripSeparator());
+        }
+
+        // Shows the animated notification when a controller connects or disconnects
+        private void ShowConnectionNotification(int ctrl, bool connected)
+        {
+            if (ctrl < 1 || ctrl > 4)
+                return;
+
+            // Ignore repeated reports of the same state
+            bool changed = (controllerConnectedState[ctrl] != connected);
+            controllerConnectedState[ctrl] = connected;
+
+            if (!changed || !Properties.Settings.Default.showNotifications)
+                return;
+
+            try
+            {
+                ConnectionPopup.ShowNotification(ctrl, connected, Properties.Settings.Default.notificationSound);
+            }
+            catch (Exception)
+            {
+                // The notification is cosmetic: never let it break the connection
+            }
         }
 
         private void Window_Main_Load(object sender, EventArgs e)
         {
+            InitializeApplication();
+        }
+
+        private void InitializeApplication()
+        {
+            // Runs only once: from the Load event, or from the hidden start, whichever comes first
+            if (startupDone)
+                return;
+            startupDone = true;
+
             // Load the Configuration Settings
             Properties.Settings.Default.Reload();
 
@@ -199,7 +305,7 @@ namespace Xbox360WirelessChatpad
             ctrl4LeftDeadzone.Value = Properties.Settings.Default.ctrl4DeadzoneL;
             ctrl4RightDeadzone.Value = Properties.Settings.Default.ctrl4DeadzoneR;
 
-            // Register each Controller to a vJoy Joystick
+            // Register each Controller to its slot (virtual Xbox 360 pad is created on connect)
             xboxControllers[0].registerJoystick(1);
             xboxControllers[1].registerJoystick(2);
             xboxControllers[2].registerJoystick(3);
@@ -208,6 +314,25 @@ namespace Xbox360WirelessChatpad
             // Instantiate and Connect to the Receiver
             xboxReceiver = new Receiver(xboxControllers, this);
             xboxReceiver.connectReceiver();
+        }
+
+        protected override void SetVisibleCore(bool value)
+        {
+            if (startHidden && value)
+            {
+                // Starting in the background: the first request to show the window is ignored,
+                // so the window never appears. The program works from the system tray.
+                startHidden = false;
+
+                if (!IsHandleCreated)
+                    CreateHandle();
+
+                InitializeApplication();
+                base.SetVisibleCore(false);
+                return;
+            }
+
+            base.SetVisibleCore(value);
         }
 
         private void Window_Main_Resize(object sender, EventArgs e)
@@ -221,6 +346,9 @@ namespace Xbox360WirelessChatpad
         {
             try
             {
+                // Close the connection notification if it is still visible
+                ConnectionPopup.CloseCurrent();
+
                 // Cleanup the Wireless Receiver
                 xboxReceiver.killReceiver();
 
@@ -239,6 +367,7 @@ namespace Xbox360WirelessChatpad
             // Moves the window to the Taskbar when clicking the System Tray icon
             Show();
             WindowState = FormWindowState.Normal;
+            Activate();
         }
 
         private void exitMenuItem_Click(object sender, EventArgs e)
@@ -419,6 +548,8 @@ namespace Xbox360WirelessChatpad
 
         public void controllerConnected(int ctrl)
         {
+            ShowConnectionNotification(ctrl, true);
+
             switch (ctrl)
             {
                 case 1:
@@ -440,6 +571,8 @@ namespace Xbox360WirelessChatpad
 
         public void controllerDisconnected(int ctrl)
         {
+            ShowConnectionNotification(ctrl, false);
+
             switch (ctrl)
             {
                 case 1:
