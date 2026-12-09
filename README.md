@@ -109,8 +109,15 @@ Keep all files together. Do not move the executable separately.
    `Controller 1 Connected`
 
 <p align="center">
-  <img src="docs/images/notification-connected-controller-1.png" alt="Controller 1 connected notification" width="360">
+  <img src="https://github.com/user-attachments/assets/9c11def1-0074-4083-a7e9-fcd6ca67b74f" alt="Controller 1 connected notification" width="360">
 </p>
+
+   `Controller 1 Dissconected`
+
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/16b9e0e8-843c-42d7-8f34-42e19de3118d" alt="Controller 1 dissconected notification" width="360">
+</p>
+
 
 4. Test the Chatpad using the **Test Chatpad Here** box.
 
@@ -155,19 +162,11 @@ The Guide button behaves differently depending on how long you press it:
 
 Hold the **Guide** button for 1 second. The screen dims, the panel opens with an Xbox 360–style animation and the controller gives a short vibration. While the menu is open, nothing is sent to games or to the desktop — this includes the Chatpad keys.
 
-
-| Control | Action |
-|---|---|
-| D-Pad ↑ / ↓ | Move between options |
-| D-Pad ← / → or LB / RB | Change category (shown on the side tabs) |
-| A | Select |
-| B or Guide | Close the menu |
-
 <table align="center">
   <tr>
-    <td align="center" width="33%"><img src="docs/images/guide-menu-controller.png" alt="Guide menu - Controller category" width="280"><br><sub><b>Controller</b></sub></td>
-    <td align="center" width="33%"><img src="docs/images/guide-menu-system.png" alt="Guide menu - System category" width="280"><br><sub><b>System</b></sub></td>
-    <td align="center" width="33%"><img src="docs/images/guide-menu-settings.png" alt="Guide menu - Settings category" width="280"><br><sub><b>Settings</b></sub></td>
+    <td align="center" width="33%"><img src="https://github.com/user-attachments/assets/62930c26-92ee-4d94-b508-93d34e0eb100" alt="Guide menu - Controller category" width="280"><br><sub><b>Controller</b></sub></td>
+    <td align="center" width="33%"><img src="https://github.com/user-attachments/assets/bf91fccb-c863-480f-a3a5-02da95240cfe" alt="Guide menu - System category" width="280"><br><sub><b>System</b></sub></td>
+    <td align="center" width="33%"><img src="https://github.com/user-attachments/assets/4727d5ce-e580-45a8-8117-949491d9bfac" alt="Guide menu - Settings category" width="280"><br><sub><b>Settings</b></sub></td>
   </tr>
 </table>
 
@@ -179,12 +178,19 @@ Hold the **Guide** button for 1 second. The screen dims, the panel opens with an
 | System | Shut down · Restart · Sleep · Lock |
 | Settings | Language (Spanish / English) · Controller settings (opens the program window) |
 
+| Control | Action |
+|---|---|
+| D-Pad ↑ / ↓ | Move between options |
+| D-Pad ← / → or LB / RB | Change category (shown on the side tabs) |
+| A | Select |
+| B or Guide | Close the menu |
+
 **Controller tester**
 
 Shows the original Xbox 360 controller (top) and the Xbox 360 Chatpad seen from the front (bottom), both drawn from template images (`Resources\controller-template.png` and `Resources\chatpad-template.png`, embedded in the executable), and lights up everything you press: buttons, D-Pad, stick clicks, stick movement and how far each trigger is pressed. If a Chatpad is attached, its keys light up too, and pressing **Green**, **Orange** or **Shift** changes the key legends to the characters assigned to them (following the keyboard layout selected for that controller). If no Chatpad has been detected, it is drawn faded.
 
 <p align="center">
-  <img src="docs/images/controller-tester.png" alt="Controller tester with Xbox 360 controller and Chatpad" width="520">
+  <img src="https://github.com/user-attachments/assets/51e71e8c-e37b-4be0-8b52-fd2654ba4e15" alt="Controller tester with Xbox 360 controller and Chatpad" width="520">
 </p>
 
 Because B is one of the buttons you can test, **hold B for 1 second** to go back to the menu.
