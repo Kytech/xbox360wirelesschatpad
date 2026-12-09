@@ -385,7 +385,7 @@ Settings are saved automatically for future sessions.
 
 ## 9. Customizing Sounds and Images
 
-The `Resources` folder must stay next to the `.exe`. To change a sound or an image, replace the file with another one that has **exactly the same name** and restart the program. If a file is missing or damaged, the program uses the one embedded in the executable.
+the archives must stay next to the `.exe`. To change a sound or an image, replace the file with another one that has **exactly the same name** and restart the program. If a file is missing or damaged, the program uses the one embedded in the executable.
 
 | File | Description |
 |---|---|
@@ -398,8 +398,6 @@ The `Resources` folder must stay next to the `.exe`. To change a sound or an ima
 | `guide_select.wav` | Select an option |
 | `guide_change.wav` | Move the selection |
 | `guide_back.wav` | Go back |
-| `controller-template.png` | Controller image used by the tester (if you change it, adjust the coordinates in `GuideMenuForm.cs`) |
-| `chatpad-template.png` | Chatpad image used by the tester (same note as above) |
 
 > [!IMPORTANT]
 > The `.wav` files must be 16-bit PCM (standard `.wav`).
