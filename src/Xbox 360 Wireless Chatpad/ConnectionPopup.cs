@@ -85,6 +85,7 @@ namespace Xbox360WirelessChatpad
         // ------------------------------------------------------------------
         private static readonly Color RingLit = Color.FromArgb(140, 184, 50);
         private static readonly Color RingUnlit = Color.FromArgb(24, 26, 24);
+        private static readonly Color PcModeTextColor = Color.FromArgb(45, 200, 255);   // luminescent blue for the "PC mode" text
 
         // ------------------------------------------------------------------
         // State
@@ -97,6 +98,7 @@ namespace Xbox360WirelessChatpad
         private readonly bool connected;
         private readonly string controllerLabel;
         private readonly string statusLabel;
+        private bool isPcModeNotification;
         private readonly bool showsBattery;     // connection and mode notifications show the battery
         private int batteryLevel;               // -1 = unknown, 0 = empty, 1 = low, 2 = medium, 3 = full
         private readonly Font textFont;
@@ -145,6 +147,7 @@ namespace Xbox360WirelessChatpad
                 current.Close();
 
             current = new ConnectionPopup(controller, true, pcMode ? GuideLang.T("pc_mode") : GuideLang.T("game_mode"), battery);
+            current.isPcModeNotification = pcMode;
             current.Show();
 
             if (playSound)
@@ -403,7 +406,9 @@ namespace Xbox360WirelessChatpad
                     g.SetClip(pillPath);
                     using (StringFormat format = new StringFormat(StringFormat.GenericTypographic))
                     using (SolidBrush labelBrush = new SolidBrush(Color.FromArgb(ClampByte(255 * textAlpha), 235, 235, 235)))
-                    using (SolidBrush statusBrush = new SolidBrush(connected
+                    using (SolidBrush statusBrush = new SolidBrush(isPcModeNotification
+                        ? Color.FromArgb(ClampByte(255 * textAlpha), PcModeTextColor)
+                        : connected
                         ? Color.FromArgb(ClampByte(255 * textAlpha), 125, 205, 55)
                         : Color.FromArgb(ClampByte(255 * textAlpha), 190, 190, 190)))
                     {
