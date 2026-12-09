@@ -4,7 +4,10 @@ Use your Xbox 360 wireless controller and Chatpad on Windows 10/11.
 
 This application allows you to use the original Xbox 360 Wireless Chatpad as a keyboard while keeping full Xbox 360 controller functionality for games and emulators.
 
-### Main Features
+> [!NOTE]
+> This is a modified version of [Kytech/xbox360wirelesschatpad](https://github.com/Kytech/xbox360wirelesschatpad), based on the work of its original authors and contributors.
+
+## Main Features
 
 - ⌨️ **Chatpad Support:** Use the Chatpad as a regular Windows keyboard.
 - 🎮 **Controller Support:** Play games and use emulators with a virtual Xbox 360 controller (XInput).
@@ -15,9 +18,27 @@ This application allows you to use the original Xbox 360 Wireless Chatpad as a k
 - ⌨️ **Keyboard Shortcuts:** Use controller buttons for Ctrl, Alt, Tab, Enter and other common commands.
 - 🔁 **Auto-Repeat:** Automatically repeats supported keys while holding them.
 - ⚙️ **Custom Settings:** Configure keyboard layout, analog deadzones and trigger behavior.
+- 📋 **Guide Menu:** Hold the Guide button for 1 second to open an Xbox 360–style menu with categories, a controller/Chatpad tester, power options, language selection, animation, sounds and vibration feedback.
+- 🔋 **Battery Indicator:** Battery level of each controller in the connection notifications, the Guide menu and the system tray tooltip.
+- 🌙 **Background Start:** Run the program minimized in the system tray, without showing the window.
+- 🔔 **Notifications:** Animated connection / disconnection and PC mode / Game mode notifications, with sounds.
 
-> [!NOTE]
-> This is a modified version of [Kytech/xbox360wirelesschatpad](https://github.com/Kytech/xbox360wirelesschatpad), based on the work of its original authors and contributors.
+---
+
+## Table of Contents
+
+1. [Requirements](#1-requirements)
+2. [Installation](#2-installation)
+3. [Everyday Use](#3-everyday-use)
+4. [Controller Commands](#4-controller-commands)
+5. [Keyboard Shortcuts](#5-keyboard-shortcuts)
+6. [Chatpad Special Keys](#6-chatpad-special-keys)
+7. [Auto-Repeat](#7-auto-repeat)
+8. [Controller Settings](#8-controller-settings)
+9. [Using Other Programs and Compatibility](#9-using-other-programs-and-compatibility)
+10. [Troubleshooting](#10-troubleshooting)
+11. [Restore the Original Receiver Driver](#11-restore-the-original-receiver-driver)
+12. [Credits and License](#12-credits-and-license)
 
 ---
 
@@ -87,6 +108,7 @@ Keep all files together. Do not move the executable separately.
 
 4. Test the Chatpad using the **Test Chatpad Here** box.
 
+
 **Installation complete!** You can now use your controller and Chatpad.
 
 ---
@@ -104,6 +126,8 @@ After installation, simply:
 
 When minimized, the application moves to the Windows system tray, next to the clock. Right-click its icon to close it completely.
 
+
+
 ### Controller Modes
 
 | Mode | Function |
@@ -112,7 +136,57 @@ When minimized, the application moves to the Windows system tray, next to the cl
 | Mouse Mode | Controller controls the Windows desktop instead of sending gameplay input. |
 | Chatpad | Works as a keyboard in both modes. |
 
-The Guide button opens Xbox Game Bar.
+The Guide button behaves differently depending on how long you press it:
+
+| Press | Action |
+|---|---|
+| Short tap | Opens Xbox Game Bar |
+| Hold for 1 second | Opens the Guide menu (the controller vibrates briefly) |
+
+### Guide Menu
+
+Hold the **Guide** button for 1 second. The screen dims, the panel opens with an Xbox 360–style animation and the controller gives a short vibration. While the menu is open, nothing is sent to games or to the desktop — this includes the Chatpad keys.
+
+
+| Control | Action |
+|---|---|
+| D-Pad ↑ / ↓ | Move between options |
+| D-Pad ← / → or LB / RB | Change category (shown on the side tabs) |
+| A | Select |
+| B or Guide | Close the menu |
+
+**Categories and options**
+
+| Category | Options |
+|---|---|
+| Controller | Controller tester · Turn off controller · Disable controller (closes the program) · Settings (opens the program window) |
+| System | Shut down · Restart · Sleep · Lock |
+| Settings | Language (Spanish / English) · Controller settings (opens the program window) |
+
+**Controller tester**
+
+Shows the original Xbox 360 controller (top) and the Xbox 360 Chatpad seen from the front (bottom), both drawn from template images (`Resources\controller-template.png` and `Resources\chatpad-template.png`, embedded in the executable), and lights up everything you press: buttons, D-Pad, stick clicks, stick movement and how far each trigger is pressed. If a Chatpad is attached, its keys light up too, and pressing **Green**, **Orange** or **Shift** changes the key legends to the characters assigned to them (following the keyboard layout selected for that controller). If no Chatpad has been detected, it is drawn faded.
+
+Because B is one of the buttons you can test, **hold B for 1 second** to go back to the menu.
+
+**Language**
+
+Select **Language** and press A to switch between Spanish and English. The choice is saved and applies to the menu and to the connection and mode notifications.
+
+The top-right corner shows the clock and the four controller slots (P1–P4): a connected controller shows its battery level and a free slot shows the Xbox logo.
+
+The menu uses its own sounds (open, close, change option, select, back), embedded in the executable.
+
+### Starting in the Background
+
+Start the program with the `/minimized` argument, or enable **Start in background** in the tray menu. The window is not shown at startup and the program runs from the system tray.
+
+### Notifications and Battery
+
+- An animated notification appears when a controller connects or disconnects (with the player's ring quadrant, a title and a status line) and when the controller switches between PC mode and Game mode.
+- The controller battery level is shown in the notifications, in the Guide menu (slots P1–P4) and in the tray icon tooltip.
+- In the tray menu you can enable or disable connection notifications, PC / Game mode notifications and sound. It also has test items for both types of notification.
+- Every battery value is written to `battery-log.csv` next to the program, for calibration.
 
 ---
 
@@ -142,19 +216,22 @@ The following commands are available in Mouse Mode.
 | LB (Hold) | Ctrl |
 | RB (Hold) | Alt |
 | RT | Alt + Tab |
-| Guide | Xbox Game Bar |
+| Guide (tap) | Xbox Game Bar |
 
 ### Special Controller Commands
 
 | Combination | Action | Hold Time |
 |---|---|---|
 | Guide | Connect controller | Until connected |
+| Guide (hold) | Open the Guide menu | 1 second |
 | Back + Start | Toggle Mouse (PC) / Game Mode | 1.5 seconds |
 | LT + RT + Back | Power off controller | 3 seconds |
 
 **Mouse Mode indicators:**
 - Green flashing: Mouse Mode enabled.
 - Orange flashing: Mouse Mode disabled.
+- Short vibration and a "PC mode" / "Game mode" notification whenever the mode changes.
+- Start sends Enter when released, but not when it was part of the Back + Start combo.
 
 ---
 
@@ -349,7 +426,3 @@ See [LICENSE](LICENSE) for licensing information.
 Provided **AS IS**, without warranty of any kind. Use at your own risk.
 
 This project is not affiliated with, endorsed by or sponsored by Microsoft or Xbox.
-
-<!-- TODO: add the author and link of the "Productivity Mode" variant this version is built on -->
-
-See license.md. Provided "as is" and used at your own risk. Not affiliated with Microsoft or Xbox.
