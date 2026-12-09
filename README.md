@@ -207,14 +207,20 @@ Start the program with the `/minimized` argument, or enable **Start in backgroun
 
 <table align="center">
   <tr>
-    <td align="center" width="50%"><img src="docs/images/notification-pc-mode.png" alt="PC mode notification" width="340"><br><sub><b>PC mode</b> (Mouse Mode on)</sub></td>
-    <td align="center" width="50%"><img src="docs/images/notification-game-mode.png" alt="Game mode notification" width="340"><br><sub><b>Game mode</b> (Mouse Mode off)</sub></td>
+    <td align="center" width="50%"><img src="https://github.com/user-attachments/assets/6f6408a0-cb46-4fad-863c-29b1b0288e84" alt="PC mode notification" width="340"><br><sub><b>PC mode</b> (Mouse Mode on)</sub></td>
+    <td align="center" width="50%"><img src="https://github.com/user-attachments/assets/6a8572cf-4335-4b98-9b21-3dfb9d5b3216" alt="Game mode notification" width="340"><br><sub><b>Game mode</b> (Mouse Mode off)</sub></td>
   </tr>
   <tr>
-    <td align="center" width="50%"><img src="docs/images/notification-connected-controller-1.png" alt="Controller 1 connected notification" width="340"><br><sub><b>Controller 1</b> connected</sub></td>
-    <td align="center" width="50%"><img src="docs/images/notification-connected-controller-2.png" alt="Controller 2 connected notification" width="340"><br><sub><b>Controller 2</b> connected</sub></td>
+    <td align="center" width="50%"><img src="https://github.com/user-attachments/assets/107876a9-389b-4dae-81dc-f85f57f0b8e0" alt="Controller 1 connected notification" width="340"><br><sub><b>Controller 1</b> connected</sub></td>
+    <td align="center" width="50%"><img src="https://github.com/user-attachments/assets/d2410963-1ac9-481b-9269-82a759d9b4e1" alt="Controller 2 connected notification" width="340"><br><sub><b>Controller 2</b> connected</sub></td>
   </tr>
 </table>
+
+
+
+
+
+
 
 - The controller battery level is shown in the notifications, in the Guide menu (slots P1–P4) and in the tray icon tooltip.
 - In the tray menu you can enable or disable connection notifications, PC / Game mode notifications and sound. It also has test items for both types of notification.
