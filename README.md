@@ -1,4 +1,4 @@
-# Xbox 360 Wireless Chatpad — ViGEm Edition
+# Xbox 360 Wireless Chatpad — ViGEm, Visual & Assets additions
 
 Use your Xbox 360 wireless controller and Chatpad on Windows 10/11.
 
