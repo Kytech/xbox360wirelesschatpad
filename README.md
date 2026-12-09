@@ -21,7 +21,7 @@ This application allows you to use the original Xbox 360 Wireless Chatpad as a k
 - 📋 **Guide Menu:** Hold the Guide button for 1 second to open an Xbox 360–style menu with categories, a controller/Chatpad tester, power options, language selection, animation, sounds and vibration feedback.
 - 🔋 **Battery Indicator:** Battery level of each controller in the connection notifications, the Guide menu and the system tray tooltip.
 - 🌙 **Background Start:** Run the program minimized in the system tray, without showing the window.
-- 🔔 **Notifications:** Animated connection / disconnection and PC mode / Game mode notifications, with optional custom sounds.
+- 🔔 **Notifications:** Animated connection / disconnection and PC mode / Game mode notifications, with sounds.
 
 ---
 
