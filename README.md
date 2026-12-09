@@ -148,7 +148,7 @@ The Guide button behaves differently depending on how long you press it:
 
 | Press | Action |
 |---|---|
-| Short tap | Opens Xbox Game Bar |
+| Short tap | Open Xbox Game Bar (if configured)|
 | Hold for 1 second | Opens the Guide menu (the controller vibrates briefly) |
 
 ### Guide Menu
