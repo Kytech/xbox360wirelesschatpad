@@ -153,7 +153,21 @@ Selecciona **Idioma** y pulsa A para cambiar entre español e inglés. La elecci
 
 La esquina superior derecha muestra el reloj y las cuatro ranuras de control (P1–P4): un control conectado muestra su nivel de batería y una ranura libre muestra el logo de Xbox.
 
-El menú usa sus propios sonidos (abrir, cerrar, cambiar opción, seleccionar, volver), incrustados en el ejecutable.
+El menú usa sus propios sonidos (abrir, cerrar, cambiar opción, seleccionar, volver), incrustados en el ejecutable como valores por defecto.
+
+#### Reemplazar el logo y los sonidos (opcional)
+
+El logo de Xbox 360 y todos los sonidos tienen valores por defecto incorporados. Para reemplazar cualquiera, copia un archivo con **exactamente el mismo nombre** en la carpeta de compilación (la que contiene `Xbox 360 Wireless Chatpad.exe`, por ejemplo `bin\Debug` o `bin\Release`). Si el archivo no está (o no es válido), se usa el valor por defecto. Reinicia el programa después de añadir o quitar un archivo.
+
+| Archivo | Reemplaza |
+|---|---|
+| `xbox360-guide.png` | Logo de Xbox 360 (botón Guía) de las notificaciones |
+| `connect.wav` | Sonido de mando conectado |
+| `disconnect.wav` | Sonido de mando desconectado |
+| `mode.wav` | Sonido de modo PC / modo Juego |
+| `guide_open.wav`, `guide_close.wav`, `guide_select.wav`, `guide_change.wav`, `guide_back.wav` | Sonidos del menú Guía |
+
+Los sonidos deben ser archivos `.wav` PCM.
 
 ---
 

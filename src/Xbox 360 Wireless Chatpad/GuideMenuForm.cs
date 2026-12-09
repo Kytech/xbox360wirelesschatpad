@@ -14,8 +14,11 @@ namespace Xbox360WirelessChatpad
 {
     // ------------------------------------------------------------------
     //  Sonidos del menú Guía.
-    //  Los .wav están incrustados en el EXE; se extraen una vez a %TEMP% y se
-    //  reproducen con MCI para que varios sonidos puedan solaparse
+    //  Por defecto se usan los .wav incrustados en el EXE (se extraen una vez
+    //  a %TEMP%). Si en la carpeta de compilación (junto al .exe) existe un
+    //  archivo con el mismo nombre (guide_open.wav, guide_close.wav,
+    //  guide_select.wav, guide_change.wav, guide_back.wav), se usa ese en su
+    //  lugar. Se reproducen con MCI para que varios sonidos puedan solaparse
     //  (p. ej. "cambiar opción" mientras todavía suena "abrir menú").
     // ------------------------------------------------------------------
     internal static class GuideSounds
@@ -58,6 +61,12 @@ namespace Xbox360WirelessChatpad
 
         private static string Extract(string name)
         {
+            // 1) Reemplazo en la carpeta de compilación (junto al .exe), si existe
+            string external = ExternalAssets.Find(name + ".wav");
+            if (external != null)
+                return external;
+
+            // 2) Valor por defecto: el .wav incrustado en el EXE
             if (folder == null)
             {
                 folder = Path.Combine(Path.GetTempPath(), "Xbox360ChatpadGuideSfx");

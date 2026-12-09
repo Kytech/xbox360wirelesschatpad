@@ -153,7 +153,21 @@ Select **Language** and press A to switch between Spanish and English. The choic
 
 The top-right corner shows the clock and the four controller slots (P1–P4): a connected controller shows its battery level and a free slot shows the Xbox logo.
 
-The menu uses its own sounds (open, close, change option, select, back), embedded in the executable.
+The menu uses its own sounds (open, close, change option, select, back), embedded in the executable as defaults.
+
+#### Replacing the logo and sounds (optional)
+
+The Xbox 360 logo and all sounds have built-in defaults. To replace any of them, copy a file with **exactly the same name** into the build folder (the folder that contains `Xbox 360 Wireless Chatpad.exe`, e.g. `bin\Debug` or `bin\Release`). If the file is not there (or is invalid), the built-in default is used. Restart the program after adding or removing a file.
+
+| File | Replaces |
+|---|---|
+| `xbox360-guide.png` | Xbox 360 logo (Guide button) shown in the notifications |
+| `connect.wav` | Controller connected sound |
+| `disconnect.wav` | Controller disconnected sound |
+| `mode.wav` | PC mode / Game mode sound |
+| `guide_open.wav`, `guide_close.wav`, `guide_select.wav`, `guide_change.wav`, `guide_back.wav` | Guide menu sounds |
+
+Sounds must be PCM `.wav` files.
 
 ---
 

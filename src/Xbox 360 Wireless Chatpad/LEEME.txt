@@ -27,5 +27,9 @@ Teclas especiales del chatpad (Controller.cs):
 - Verde + 1…0: F1 … F10
 - Naranja + 1…0: Insert, Inicio, Re Pág, Supr, Fin, Av Pág, Impr Pant, Pausa, F11, F12
 
+Logo y sonidos: tienen valores por defecto incrustados en el EXE. Para reemplazarlos, copia en la
+carpeta de compilación (junto al .exe) un archivo con el mismo nombre: xbox360-guide.png, connect.wav,
+disconnect.wav, mode.wav, guide_open.wav, guide_close.wav, guide_select.wav, guide_change.wav, guide_back.wav.
+
 Ajustes rápidos (GuideMenuForm.cs): DIM_MS, GROW_MS, CONTENT_DELAY_MS, CLOSE_MS, TESTER_EXIT_HOLD_MS.
 Textos y traducciones: clase GuideLang (GuideMenuForm.cs).

@@ -26,8 +26,11 @@ namespace Xbox360WirelessChatpad
     /// used. The window never takes focus and ignores mouse clicks. It cannot be shown on top of
     /// exclusive full-screen games.
     ///
-    /// The Guide image and connection sound are embedded in the executable.
-    /// Optional external sounds remain supported:
+    /// The Guide image and the sounds have built-in defaults (embedded in the executable).
+    /// Any of them can be replaced by placing a file with the same name in the build folder
+    /// (the folder that contains the .exe):
+    ///   xbox360-guide.png              replaces the Xbox 360 logo (Guide button)
+    ///   connect.wav                    replaces the connect sound (PCM .wav)
     ///   disconnect.wav                 replaces the disconnect sound (PCM .wav)
     ///   mode.wav                       replaces the PC mode / Game mode notification sound
     /// </summary>
@@ -605,7 +608,7 @@ namespace Xbox360WirelessChatpad
                 return;
             }
 
-            // Fallback if xbox360-guide.png is missing beside the executable.
+            // Fallback if neither the embedded nor the external xbox360-guide.png could be loaded.
             using (GraphicsPath sphere = new GraphicsPath())
             {
                 sphere.AddEllipse(orbRect);
@@ -629,7 +632,24 @@ namespace Xbox360WirelessChatpad
 
         private static Bitmap LoadGuideButtonImage()
         {
-            // The image is embedded in the EXE; clone it before disposing the resource stream.
+            // 1) Replacement placed in the build folder (beside the .exe), if any.
+            string external = ExternalAssets.Find("xbox360-guide.png");
+            if (external != null)
+            {
+                try
+                {
+                    // Read into memory so the file is never locked and can be replaced while running.
+                    using (MemoryStream ms = new MemoryStream(File.ReadAllBytes(external)))
+                    using (Bitmap source = new Bitmap(ms))
+                        return new Bitmap(source);
+                }
+                catch (Exception)
+                {
+                    // Invalid image: fall back to the embedded default
+                }
+            }
+
+            // 2) Default: embedded in the EXE; clone it before disposing the resource stream.
             const string resourceName = "Xbox360WirelessChatpad.Resources.xbox360-guide.png";
             using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName))
             {
@@ -701,7 +721,8 @@ namespace Xbox360WirelessChatpad
         }
 
         // ------------------------------------------------------------------
-        // Sound: connect.wav is embedded in the EXE. disconnect.wav remains optional.
+        // Sound: defaults are built in (connect.wav embedded, disconnect generated).
+        // connect.wav / disconnect.wav in the build folder replace them.
         // ------------------------------------------------------------------
         private static void PlaySound(bool connected)
         {
@@ -709,19 +730,27 @@ namespace Xbox360WirelessChatpad
             {
                 DisposeCurrentPlayer();
 
-                if (connected)
+                string externalFile = ExternalAssets.Find(connected ? "connect.wav" : "disconnect.wav");
+                if (externalFile != null)
+                {
+                    try
+                    {
+                        player = new SoundPlayer(externalFile);
+                        player.Load();   // validates the file; throws if it is not a valid PCM .wav
+                    }
+                    catch (Exception)
+                    {
+                        if (player != null) { player.Dispose(); player = null; }
+                    }
+                }
+
+                if (player == null && connected)
                 {
                     playerStream = Assembly.GetExecutingAssembly().GetManifestResourceStream(
                         "Xbox360WirelessChatpad.Resources.connect.wav");
 
                     if (playerStream != null)
                         player = new SoundPlayer(playerStream);
-                }
-                else
-                {
-                    string disconnectFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "disconnect.wav");
-                    if (File.Exists(disconnectFile))
-                        player = new SoundPlayer(disconnectFile);
                 }
 
                 if (player == null)
@@ -784,11 +813,22 @@ namespace Xbox360WirelessChatpad
             {
                 DisposeCurrentPlayer();
 
-                string customFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "mode.wav");
+                string customFile = ExternalAssets.Find("mode.wav");
 
-                if (File.Exists(customFile))
-                    player = new SoundPlayer(customFile);
-                else
+                if (customFile != null)
+                {
+                    try
+                    {
+                        player = new SoundPlayer(customFile);
+                        player.Load();
+                    }
+                    catch (Exception)
+                    {
+                        if (player != null) { player.Dispose(); player = null; }
+                    }
+                }
+
+                if (player == null)
                     player = new SoundPlayer(BuildSubtleChime(pcMode));
 
                 player.Play();
@@ -929,6 +969,28 @@ namespace Xbox360WirelessChatpad
                 }
 
                 DeleteDC(memoryDc);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    //  Archivos opcionales en la carpeta de compilación (la del .exe).
+    //  Los valores por defecto están incrustados en el EXE; si existe un
+    //  archivo con el mismo nombre junto al .exe, se usa en su lugar.
+    // ------------------------------------------------------------------
+    internal static class ExternalAssets
+    {
+        // Devuelve la ruta completa del archivo si existe en la carpeta del .exe; si no, null.
+        public static string Find(string fileName)
+        {
+            try
+            {
+                string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, fileName);
+                return File.Exists(path) ? path : null;
+            }
+            catch (Exception)
+            {
+                return null;
             }
         }
     }
