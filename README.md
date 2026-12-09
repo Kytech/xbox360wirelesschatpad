@@ -199,31 +199,31 @@ The Green and Orange modifier keys provide additional functions on the numeric r
 
 | Combination | Function |
 |---|---|
-| Green + 1 | Home |
-| Green + 2 | End |
-| Green + 3 | Page Up |
-| Green + 4 | Page Down |
-| Green + 5 | Insert |
-| Green + 6 | Delete |
-| Green + 7 | Scroll Lock |
-| Green + 8 | Break |
-| Green + 9 | F11 |
-| Green + 0 | F12 |
+| Green + 1 | F1 |
+| Green + 2 | F2 |
+| Green + 3 | F3 |
+| Green + 4 | F4 |
+| Green + 5 | F5 |
+| Green + 6 | F6 |
+| Green + 7 | F7 |
+| Green + 8 | F8 |
+| Green + 9 | F9 |
+| Green + 0 | F10 |
 
 ### 🟠 Orange Modifier
 
 | Combination | Function |
 |---|---|
-| Orange + 1 | F1 |
-| Orange + 2 | F2 |
-| Orange + 3 | F3 |
-| Orange + 4 | F4 |
-| Orange + 5 | F5 |
-| Orange + 6 | F6 |
-| Orange + 7 | F7 |
-| Orange + 8 | F8 |
-| Orange + 9 | F9 |
-| Orange + 0 | F10 |
+| Orange + 1 | Insert |
+| Orange + 2 | Home |
+| Orange + 3 | Page Up |
+| Orange + 4 | Delete |
+| Orange + 5 | End |
+| Orange + 6 | Page Down |
+| Orange + 7 | Print Screen |
+| Orange + 8 | Pause / Break |
+| Orange + 9 | F11 |
+| Orange + 0 | F12 |
 
 ### Other Chatpad Commands
 

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="12.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
@@ -84,6 +84,36 @@
     <Compile Include="ConnectionPopup.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="GuideMenuForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <EmbeddedResource Include="Resources\controller-template.png">
+      <LogicalName>Xbox360WirelessChatpad.Resources.controller-template.png</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Resources\chatpad-template.png">
+      <LogicalName>Xbox360WirelessChatpad.Resources.chatpad-template.png</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Resources\xbox360-guide.png">
+      <LogicalName>Xbox360WirelessChatpad.Resources.xbox360-guide.png</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Resources\guide_open.wav">
+      <LogicalName>Xbox360WirelessChatpad.Resources.guide_open.wav</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Resources\guide_close.wav">
+      <LogicalName>Xbox360WirelessChatpad.Resources.guide_close.wav</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Resources\guide_select.wav">
+      <LogicalName>Xbox360WirelessChatpad.Resources.guide_select.wav</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Resources\guide_change.wav">
+      <LogicalName>Xbox360WirelessChatpad.Resources.guide_change.wav</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Resources\guide_back.wav">
+      <LogicalName>Xbox360WirelessChatpad.Resources.guide_back.wav</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Resources\connect.wav">
+      <LogicalName>Xbox360WirelessChatpad.Resources.connect.wav</LogicalName>
+    </EmbeddedResource>
     <Compile Include="Receiver.cs" />
     <Compile Include="Window_Main.cs">
       <SubType>Form</SubType>

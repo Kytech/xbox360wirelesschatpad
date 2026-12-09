@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
 
@@ -199,6 +199,29 @@ namespace Xbox360WirelessChatpad
         // releasing Start does not send an Enter key press in mouse mode
         private bool startUsedInCombo = false;
 
+        // Last battery value reported by the controller (-1 = none yet)
+        private int lastBatteryRaw = -1;
+
+        // Guide button: a short tap is forwarded to Windows/Xbox Game Bar;
+        // holding it for one second opens this application's Guide overlay.
+        private const int GUIDE_MENU_HOLD_MS = 1000;
+        private DateTime guidePressStartedUtc;
+        private bool guidePressPending;
+        private bool guideTapPulsePending;
+        // The receiver only sends a packet when something changes, so a held Guide button
+        // would not be noticed after 1 s without a timer. This timer opens the menu on time.
+        private readonly object guideLock = new object();
+        private System.Threading.Timer guideHoldTimer;
+        private volatile bool guideHeld;
+
+        // Chatpad state while the Guide menu is open (used by the controller tester).
+        // While the menu is open nothing the chatpad does is sent to Windows.
+        private readonly object testerLock = new object();
+        private volatile bool chatpadSeen;
+        private bool chatpadSuppressed;
+        private bool tGreen, tOrange, tShift, tCaps, tMessenger;
+        private byte tKey1, tKey2;
+
         // The wireless packet already uses the XInput bit layout for bytes 6 and 7
         // (wButtons), so every bit maps 1:1 onto a ViGEm button.
         private static readonly ushort[] PadMasks =
@@ -274,6 +297,7 @@ namespace Xbox360WirelessChatpad
         // Previous state of the button bytes (used to detect edges)
         private byte lastBtn6 = 0; // Start/Back/LStick/RStick (y otros)
         private byte lastBtn7 = 0; // A/B/X/Y + LB/RB
+        private bool suppressGamepadUntilReleased = false;
 
         private void HoldArrow(ref bool heldFlag, bool wantDown, Keys key)
         {
@@ -418,6 +442,53 @@ namespace Xbox360WirelessChatpad
             pulse.Start();
         }
 
+        // Opens the Guide overlay after the Guide button has been held long enough.
+        // Called from the packet handler and from the hold timer; only one of them wins.
+        private bool TryOpenGuideMenuFromHold()
+        {
+            lock (guideLock)
+            {
+                if (!guidePressPending || !guideHeld)
+                    return false;
+                guidePressPending = false;
+                guideTapPulsePending = false;
+            }
+            GuideMenuHaptic();
+            parentWindow.ToggleGuideMenu(controllerNumber);
+            return true;
+        }
+
+        private void OnGuideHoldTimer(object state)
+        {
+            try
+            {
+                if (!parentWindow.IsGuideMenuOpen)
+                    TryOpenGuideMenuFromHold();
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        // Short vibration confirming that the Guide menu has opened
+        private void GuideMenuHaptic()
+        {
+            System.Threading.Thread pulse = new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    SendRumble(150, 220);
+                    System.Threading.Thread.Sleep(120);
+                    SendRumble(0, 0);
+                }
+                catch (Exception)
+                {
+                }
+            });
+            pulse.IsBackground = true;
+            pulse.Start();
+        }
+
         private void SendRumble(byte largeMotor, byte smallMotor)
         {
             if (epWriter == null || !controllerAttached)
@@ -431,6 +502,48 @@ namespace Xbox360WirelessChatpad
             };
 
             sendData(rumble);
+        }
+
+        // The wireless receiver's battery byte is not a plain 0-255 percentage.
+        // Captures documented by xboxdrv show battery notifications such as:
+        //   00 00 00 13 A2  (battery status)
+        //   00 00 00 13 E2 / E6 / E0 (additional observed status values)
+        // The official Xbox Accessories app reports MEDIUM for this controller while
+        // our log alternates between A2 and A3. Those two values differ only in bit 0,
+        // so bit 0 must not be treated as part of the charge level.
+        // The level field is therefore extracted from bits 2..1. The mapping below
+        // follows the observed receiver values: 01 = Medium, 11 = Full. The remaining
+        // states are provisionally mapped to Empty/Low until verified with a depleted pack.
+        private static int BatteryLevelFromRaw(byte raw)
+        {
+            int encodedLevel = (raw >> 1) & 0x03;
+
+            switch (encodedLevel)
+            {
+                case 0x00: return 0; // Empty (provisional)
+                case 0x01: return 2; // Medium (matches 0xA2 / 0xA3 and Xbox Accessories)
+                case 0x02: return 1; // Low (provisional)
+                case 0x03: return 3; // Full (observed in 0xE6)
+                default:   return 0;
+            }
+        }
+
+        // Reports a new battery value to the window (only when it changes)
+        private void ReportBattery(byte raw)
+        {
+            if (raw == lastBatteryRaw)
+                return;
+
+            lastBatteryRaw = raw;
+
+            try
+            {
+                parentWindow.BeginInvoke(new batteryCallback(parentWindow.batteryUpdate),
+                    controllerNumber, BatteryLevelFromRaw(raw), raw);
+            }
+            catch (Exception)
+            {
+            }
         }
 
         public void processDataPacket(object sender, EndpointDataEventArgs e)
@@ -460,6 +573,9 @@ namespace Xbox360WirelessChatpad
                         // Remove the virtual Xbox 360 pad
                         DisconnectPad();
 
+                        // Forget the battery value of the disconnected controller
+                        lastBatteryRaw = -1;
+
                         // Refresh the form due to a disconnection
                         parentWindow.Invoke(new controllerDisconnectCallback(parentWindow.controllerDisconnected), controllerNumber);
                     }
@@ -470,6 +586,7 @@ namespace Xbox360WirelessChatpad
                 {
                     // Flag that the controller has connected
                     controllerAttached = true;
+                    chatpadSeen = false;
 
                     // Plug in the virtual Xbox 360 pad
                     ConnectPad();
@@ -517,8 +634,17 @@ namespace Xbox360WirelessChatpad
                         "Xbox 360 Wireless Controller " + controllerNumber + " Connected.");
                 }
             }
+            else if (e.Count >= 5 && e.Buffer[0] == 0x00 && e.Buffer[1] == 0x00 && e.Buffer[2] == 0x00 && e.Buffer[3] == 0x13)
+            {
+                // Battery status packet: the battery value is in byte 4
+                ReportBattery(e.Buffer[4]);
+            }
             else if (e.Buffer[0] == 0x00 && e.Buffer[2] == 0x00 && e.Buffer[3] == 0xF0)
             {
+                // Packet sent when the controller connects: the initial battery value is in byte 17
+                if (e.Buffer[1] == 0x0F && e.Count >= 18)
+                    ReportBattery(e.Buffer[17]);
+
                 if (controllerAttached)
                 {
                     switch (e.Buffer[1])
@@ -536,11 +662,172 @@ namespace Xbox360WirelessChatpad
             }
         }
 
+        // Records the chatpad state for the tester while the Guide menu is open.
+        private void ProcessChatpadForMenu(byte[] dataPacket)
+        {
+            if (!chatpadSuppressed)
+            {
+                chatpadSuppressed = true;
+                ReleaseChatpadOutput();
+            }
+
+            bool green = (dataPacket[25] & 0x02) > 0;
+            bool orange = (dataPacket[25] & 0x04) > 0;
+            bool shift = (dataPacket[25] & 0x01) > 0;
+            bool messenger = (dataPacket[25] & 0x08) > 0;
+
+            lock (testerLock)
+            {
+                // Orange + Shift toggles Caps Lock, like in normal use
+                if (orange && shift && !(tOrange && tShift))
+                    tCaps = !tCaps;
+                tGreen = green;
+                tOrange = orange;
+                tShift = shift;
+                tMessenger = messenger;
+                tKey1 = dataPacket[26];
+                tKey2 = dataPacket[27];
+            }
+
+            // Keep the "changed since last packet" check consistent for when the menu closes
+            dataPacketLast[0] = dataPacket[25];
+            dataPacketLast[1] = dataPacket[26];
+            dataPacketLast[2] = dataPacket[27];
+        }
+
+        // Releases every key the chatpad may be holding down in Windows
+        private void ReleaseChatpadOutput()
+        {
+            try
+            {
+                foreach (Keys k in keyboardKeysDown.ToArray())
+                    Keyboard.KeyUp(k);
+                keyboardKeysDown.Clear();
+                chatpadKeysHeld.Clear();
+                RepeatStop(Keys.Left);
+                RepeatStop(Keys.Right);
+                RepeatStop(Keys.Space);
+                RepeatStop(Keys.Back);
+                Keyboard.KeyUp(Keys.LShiftKey);
+                if (altTabActive)
+                {
+                    altTabActive = false;
+                    Keyboard.KeyUp(Keys.LMenu);
+                }
+                chatpadMod["Green"] = false;
+                chatpadMod["Orange"] = false;
+                chatpadMod["Shift"] = false;
+                chatpadMod["Messenger"] = false;
+            }
+            catch (Exception)
+            {
+            }
+            lock (testerLock)
+            {
+                tGreen = tOrange = tShift = tMessenger = false;
+                tCaps = chatpadMod["Capslock"];
+                tKey1 = tKey2 = 0;
+            }
+        }
+
+        // State of the chatpad for the controller tester
+        public ChatpadSnapshot GetChatpadSnapshot()
+        {
+            ChatpadSnapshot snap = new ChatpadSnapshot();
+            snap.Present = chatpadSeen;
+            lock (testerLock)
+            {
+                snap.Green = tGreen;
+                snap.Orange = tOrange;
+                snap.Shift = tShift;
+                snap.Caps = tCaps;
+                snap.Messenger = tMessenger;
+                snap.Key1 = tKey1;
+                snap.Key2 = tKey2;
+            }
+            return snap;
+        }
+
+        // Text shown on a chatpad key in the tester. layer: 0 = normal, 1 = green, 2 = orange.
+        // It follows the keyboard layout chosen for this controller.
+        public string GetChatpadLegend(int code, int layer)
+        {
+            try
+            {
+                if (layer == 1 && greenMap.ContainsKey(code))
+                    return CleanLegend(greenMap[code]);
+                if (layer == 2 && orangeMap.ContainsKey(code))
+                    return CleanLegend(orangeMap[code]);
+                Keys k;
+                if (keyMap.TryGetValue(code, out k))
+                    return KeyLegend(k);
+            }
+            catch (Exception)
+            {
+            }
+            return "";
+        }
+
+        private static string KeyLegend(Keys k)
+        {
+            if (k >= Keys.D0 && k <= Keys.D9) return ((int)k - (int)Keys.D0).ToString();
+            switch (k)
+            {
+                case Keys.Oemcomma: return ",";
+                case Keys.OemPeriod: return ".";
+                case Keys.Enter: return "Enter";
+                case Keys.Space: return "";
+                case Keys.Left: return "";
+                case Keys.Right: return "";
+                case Keys.Back: return "";
+            }
+            return k.ToString();
+        }
+
+        // Turns a SendKeys string like "{HOME}" or "{(}" into the text shown on the key
+        private static string CleanLegend(string send)
+        {
+            if (string.IsNullOrEmpty(send)) return "";
+            switch (send)
+            {
+                case "{HOME}": return "Home";
+                case "{END}": return "End";
+                case "{PGUP}": return "PgUp";
+                case "{PGDN}": return "PgDn";
+                case "{INS}": return "Ins";
+                case "{DEL}": return "Del";
+                case "{SCROLLLOCK}": return "ScrLk";
+                case "{BREAK}": return "Break";
+                case "{PRTSC}": return "PrtSc";
+                case "{PAUSE}": return "Pause";
+            }
+            if (send.Length >= 3 && send[0] == '{' && send[send.Length - 1] == '}')
+            {
+                string inner = send.Substring(1, send.Length - 2);
+                if (inner.Length == 1) return inner;             // "{(}" -> "(", "{%}" -> "%"
+                if (inner.Length == 2 && inner[1] == '}') return "}";   // "{}}" -> "}"
+                if (inner.Length == 2 && inner[0] == '{') return "{";   // "{{}" -> "{"
+                return inner;                                    // "{F1}" -> "F1"
+            }
+            return send;
+        }
+
         public void ProcessChatpadData(byte[] dataPacket)
         {
             // This function is called anytime received data is identified as chatpad data
             // It will parse the data, and depending on the value, send a keyboard command,
             // adjust a modifier for later use, flag initialization, or note the LED status.
+            if (dataPacket[24] == 0xF0 || dataPacket[24] == 0x00)
+                chatpadSeen = true;   // a chatpad is attached to this controller
+
+            if (dataPacket[24] == 0x00 && parentWindow.IsGuideMenuOpen)
+            {
+                // Guide menu open: keep the keys for the tester, send nothing to Windows
+                ProcessChatpadForMenu(dataPacket);
+                return;
+            }
+            chatpadSuppressed = false;
+
             if (dataPacket[24] == 0xF0)
             {
                 if (dataPacket[25] == 0x03)
@@ -730,21 +1017,6 @@ namespace Xbox360WirelessChatpad
             // ===== Directional Pad Processing =====
             byte dpad = dataPacket[6];
 
-            if (mouseModeFlag)
-            {
-                // D-pad codes: 0x01 Up, 0x02 Down, 0x04 Left, 0x08 Right,
-                // diagonals: 0x09 UpRight, 0x0A DownRight, 0x06 DownLeft, 0x05 UpLeft, anything else = neutral.
-                bool up = (dpad == 0x01 || dpad == 0x05 || dpad == 0x09);
-                bool down = (dpad == 0x02 || dpad == 0x0A || dpad == 0x06);
-                bool left = (dpad == 0x04 || dpad == 0x06 || dpad == 0x05);
-                bool right = (dpad == 0x08 || dpad == 0x09 || dpad == 0x0A);
-
-                HoldArrow(ref dpadUpHeld, up, Keys.Up);
-                HoldArrow(ref dpadDownHeld, down, Keys.Down);
-                HoldArrow(ref dpadLeftHeld, left, Keys.Left);
-                HoldArrow(ref dpadRightHeld, right, Keys.Right);
-            }
-
             // -----------------
             // Button Processing
             // -----------------
@@ -757,6 +1029,101 @@ namespace Xbox360WirelessChatpad
             byte b7 = dataPacket[7];
             byte p6 = lastBtn6;
             byte p7 = lastBtn7;
+
+            bool guide = (b7 & 0x04) != 0;
+            bool prevGuide = (p7 & 0x04) != 0;
+            bool menuWasOpen = parentWindow.IsGuideMenuOpen;
+
+            // Do not open the custom menu on a tap. Wait until release: a tap is
+            // then forwarded as a Guide pulse to the virtual controller (Game Bar),
+            // while a continuous 2-second hold opens our own menu.
+            guideHeld = guide;
+            if (!menuWasOpen)
+            {
+                if (guide && !prevGuide)
+                {
+                    lock (guideLock)
+                    {
+                        guidePressStartedUtc = DateTime.UtcNow;
+                        guidePressPending = true;
+                        guideTapPulsePending = false;
+                    }
+                    // Fire the hold check even if no further packet arrives
+                    if (guideHoldTimer != null) guideHoldTimer.Dispose();
+                    guideHoldTimer = new System.Threading.Timer(OnGuideHoldTimer, null,
+                        GUIDE_MENU_HOLD_MS, System.Threading.Timeout.Infinite);
+                }
+
+                if (guide && guidePressPending &&
+                    (DateTime.UtcNow - guidePressStartedUtc).TotalMilliseconds >= GUIDE_MENU_HOLD_MS)
+                {
+                    if (TryOpenGuideMenuFromHold())
+                        menuWasOpen = true;
+                }
+
+                if (!guide && prevGuide)
+                {
+                    if (guideHoldTimer != null) { guideHoldTimer.Dispose(); guideHoldTimer = null; }
+                    lock (guideLock)
+                    {
+                        if (guidePressPending)
+                        {
+                            // Short press: send one Guide-button report after release.
+                            guidePressPending = false;
+                            guideTapPulsePending = true;
+                        }
+                    }
+                }
+            }
+
+            if (menuWasOpen)
+                suppressGamepadUntilReleased = true;
+            else if (suppressGamepadUntilReleased)
+            {
+                bool allReleased = b6 == 0 && b7 == 0 && dataPacket[8] < 50 && dataPacket[9] < 50;
+                if (allReleased)
+                    suppressGamepadUntilReleased = false;
+                else
+                {
+                    lastBtn6 = b6;
+                    lastBtn7 = b7;
+                    SubmitPad(0, 0, 0, 0, 0, 0, 0);
+                    return;
+                }
+            }
+
+            // While the Guide overlay is open, route navigation/selection buttons
+            // to the menu and keep them out of games and desktop input.
+            if (menuWasOpen)
+            {
+                PadSnapshot snap = new PadSnapshot();
+                snap.B6 = b6;
+                snap.B7 = b7;
+                snap.LT = dataPacket[8];
+                snap.RT = dataPacket[9];
+                snap.LX = (short)(dataPacket[10] | (dataPacket[11] << 8));
+                snap.LY = (short)(dataPacket[12] | (dataPacket[13] << 8));
+                snap.RX = (short)(dataPacket[14] | (dataPacket[15] << 8));
+                snap.RY = (short)(dataPacket[16] | (dataPacket[17] << 8));
+                parentWindow.HandleGuideMenuInput(controllerNumber, snap);
+                lastBtn6 = b6;
+                lastBtn7 = b7;
+                SubmitPad(0, 0, 0, 0, 0, 0, 0);
+                return;
+            }
+
+            // Outside the Guide overlay, PC Mode keeps its normal D-pad-to-arrow mapping.
+            if (mouseModeFlag)
+            {
+                bool up = (dpad == 0x01 || dpad == 0x05 || dpad == 0x09);
+                bool down = (dpad == 0x02 || dpad == 0x0A || dpad == 0x06);
+                bool left = (dpad == 0x04 || dpad == 0x06 || dpad == 0x05);
+                bool right = (dpad == 0x08 || dpad == 0x09 || dpad == 0x0A);
+                HoldArrow(ref dpadUpHeld, up, Keys.Up);
+                HoldArrow(ref dpadDownHeld, down, Keys.Down);
+                HoldArrow(ref dpadLeftHeld, left, Keys.Left);
+                HoldArrow(ref dpadRightHeld, right, Keys.Right);
+            }
 
             // Current states
             bool a = (b7 & 0x10) != 0;
@@ -1012,7 +1379,7 @@ namespace Xbox360WirelessChatpad
             {
                 // Normal mode: forward everything to the virtual Xbox 360 pad.
                 // Bytes 6 and 7 already use the XInput wButtons layout (bit 0x0800 is unused).
-                padButtons = (ushort)((b6 | (b7 << 8)) & 0xF7FF);
+                padButtons = (ushort)((b6 | (b7 << 8)) & 0xF3FF);
 
                 // Raw stick values already follow the XInput convention (Y up = positive)
                 padLX = leftX;
@@ -1026,9 +1393,19 @@ namespace Xbox360WirelessChatpad
             }
 
             // In mouse mode the virtual pad stays neutral so games do not react to
-            // the desktop controls. Guide still goes through (Xbox Game Bar).
+            // the desktop controls. The physical Guide button is reserved for our Guide menu.
             if (mouseModeFlag)
-                padButtons = (ushort)((b7 & 0x04) << 8);
+                padButtons = 0;
+
+            // Suppress Guide while the hold duration is undecided. On release,
+            // emit a one-report pulse so a normal tap still opens Xbox Game Bar.
+            if (guidePressPending)
+                padButtons = (ushort)(padButtons & ~0x0400);
+            if (guideTapPulsePending)
+            {
+                padButtons = (ushort)(padButtons | 0x0400);
+                guideTapPulsePending = false;
+            }
 
             SubmitPad(padButtons, padLX, padLY, padRX, padRY, padLT, padRT);
 
@@ -1078,6 +1455,23 @@ namespace Xbox360WirelessChatpad
                     "ERROR: Problem Sending Controller Data.");
         }
 
+        // Sends the text of a Green/Orange map entry. SendKeys has no usable code for
+        // Print Screen ({PRTSC} is reserved and does nothing) or Pause, so those two are
+        // sent as real key presses; everything else goes through SendKeys as before.
+        private static void SendMapped(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+                return;
+
+            string code = text.ToUpperInvariant();
+            if (code == "{PRTSC}")
+                Keyboard.KeyPress(Keys.PrintScreen);
+            else if (code == "{PAUSE}")
+                Keyboard.KeyPress(Keys.Pause);
+            else
+                SendKeys.SendWait(text);
+        }
+
         private void ProcessKeypress(byte key)
         {
             if (key != 0 && !chatpadKeysHeld.Contains(key))
@@ -1086,20 +1480,15 @@ namespace Xbox360WirelessChatpad
                 chatpadKeysHeld.Add(key);
 
                 // Orange / Green modifiers -> original behavior using SendKeys
+                // (SendMapped also handles Print Screen and Pause, which SendKeys cannot send)
                 if (chatpadMod["Orange"])
                 {
-                    if (flagUpperCase)
-                        SendKeys.SendWait(orangeMap[key].ToUpper());
-                    else
-                        SendKeys.SendWait(orangeMap[key]);
+                    SendMapped(flagUpperCase ? orangeMap[key].ToUpper() : orangeMap[key]);
                     return;
                 }
                 else if (chatpadMod["Green"])
                 {
-                    if (flagUpperCase)
-                        SendKeys.SendWait(greenMap[key].ToUpper());
-                    else
-                        SendKeys.SendWait(greenMap[key]);
+                    SendMapped(flagUpperCase ? greenMap[key].ToUpper() : greenMap[key]);
                     return;
                 }
 
@@ -1129,16 +1518,16 @@ namespace Xbox360WirelessChatpad
             switch (keyboardType)
             {
                 case "Q W E R T Y":
-                    keyMap[23] = Keys.D1;           greenMap[23] = "{HOME}";        orangeMap[23] = "{F1}";
-                    keyMap[22] = Keys.D2;           greenMap[22] = "{END}";         orangeMap[22] = "{F2}";
-                    keyMap[21] = Keys.D3;           greenMap[21] = "{PGUP}";        orangeMap[21] = "{F3}";
-                    keyMap[20] = Keys.D4;           greenMap[20] = "{PGDN}";        orangeMap[20] = "{F4}";
-                    keyMap[19] = Keys.D5;           greenMap[19] = "{INS}";         orangeMap[19] = "{F5}";
-                    keyMap[18] = Keys.D6;           greenMap[18] = "{DEL}";         orangeMap[18] = "{F6}";
-                    keyMap[17] = Keys.D7;           greenMap[17] = "{SCROLLLOCK}";  orangeMap[17] = "{F7}";
-                    keyMap[103] = Keys.D8;          greenMap[103] = "{BREAK}";      orangeMap[103] = "{F8}";
-                    keyMap[102] = Keys.D9;          greenMap[102] = "{F11}";        orangeMap[102] = "{F9}";
-                    keyMap[101] = Keys.D0;          greenMap[101] = "{F12}";        orangeMap[101] = "{F10}";
+                    keyMap[23] = Keys.D1;              greenMap[23] = "{F1}";      orangeMap[23] = "{INS}";
+                    keyMap[22] = Keys.D2;              greenMap[22] = "{F2}";      orangeMap[22] = "{HOME}";
+                    keyMap[21] = Keys.D3;              greenMap[21] = "{F3}";      orangeMap[21] = "{PGUP}";
+                    keyMap[20] = Keys.D4;              greenMap[20] = "{F4}";      orangeMap[20] = "{DEL}";
+                    keyMap[19] = Keys.D5;              greenMap[19] = "{F5}";      orangeMap[19] = "{END}";
+                    keyMap[18] = Keys.D6;              greenMap[18] = "{F6}";      orangeMap[18] = "{PGDN}";
+                    keyMap[17] = Keys.D7;              greenMap[17] = "{F7}";      orangeMap[17] = "{PRTSC}";
+                    keyMap[103] = Keys.D8;              greenMap[103] = "{F8}";      orangeMap[103] = "{PAUSE}";
+                    keyMap[102] = Keys.D9;              greenMap[102] = "{F9}";      orangeMap[102] = "{F11}";
+                    keyMap[101] = Keys.D0;              greenMap[101] = "{F10}";     orangeMap[101] = "{F12}";
 
                     keyMap[39] = Keys.Q;            greenMap[39] = "!";             orangeMap[39] = "¡";
                     keyMap[38] = Keys.W;            greenMap[38] = "@";             orangeMap[38] = "å";
@@ -1179,16 +1568,16 @@ namespace Xbox360WirelessChatpad
                     break;
 
                 case "Q W E R T Z":
-                    keyMap[23] = Keys.D1;           greenMap[23] = "{HOME}";        orangeMap[23] = "{F1}";
-                    keyMap[22] = Keys.D2;           greenMap[22] = "{END}";         orangeMap[22] = "{F2}";
-                    keyMap[21] = Keys.D3;           greenMap[21] = "{PGUP}";        orangeMap[21] = "{F3}";
-                    keyMap[20] = Keys.D4;           greenMap[20] = "{PGDN}";        orangeMap[20] = "{F4}";
-                    keyMap[19] = Keys.D5;           greenMap[19] = "{INS}";         orangeMap[19] = "{F5}";
-                    keyMap[18] = Keys.D6;           greenMap[18] = "{DEL}";         orangeMap[18] = "{F6}";
-                    keyMap[17] = Keys.D7;           greenMap[17] = "{SCROLLLOCK}";  orangeMap[17] = "{F7}";
-                    keyMap[103] = Keys.D8;          greenMap[103] = "{BREAK}";      orangeMap[103] = "{F8}";
-                    keyMap[102] = Keys.D9;          greenMap[102] = "{F11}";        orangeMap[102] = "{F9}";
-                    keyMap[101] = Keys.D0;          greenMap[101] = "{F12}";        orangeMap[101] = "{F10}";
+                    keyMap[23] = Keys.D1;              greenMap[23] = "{F1}";      orangeMap[23] = "{INS}";
+                    keyMap[22] = Keys.D2;              greenMap[22] = "{F2}";      orangeMap[22] = "{HOME}";
+                    keyMap[21] = Keys.D3;              greenMap[21] = "{F3}";      orangeMap[21] = "{PGUP}";
+                    keyMap[20] = Keys.D4;              greenMap[20] = "{F4}";      orangeMap[20] = "{DEL}";
+                    keyMap[19] = Keys.D5;              greenMap[19] = "{F5}";      orangeMap[19] = "{END}";
+                    keyMap[18] = Keys.D6;              greenMap[18] = "{F6}";      orangeMap[18] = "{PGDN}";
+                    keyMap[17] = Keys.D7;              greenMap[17] = "{F7}";      orangeMap[17] = "{PRTSC}";
+                    keyMap[103] = Keys.D8;              greenMap[103] = "{F8}";      orangeMap[103] = "{PAUSE}";
+                    keyMap[102] = Keys.D9;              greenMap[102] = "{F9}";      orangeMap[102] = "{F11}";
+                    keyMap[101] = Keys.D0;              greenMap[101] = "{F10}";     orangeMap[101] = "{F12}";
 
                     keyMap[39] = Keys.Q; greenMap[39] = "!"; orangeMap[39] = "@";
                     keyMap[38] = Keys.W; greenMap[38] = "\""; orangeMap[38] = "¡";
@@ -1229,16 +1618,16 @@ namespace Xbox360WirelessChatpad
                     break;
 
                 case "A Z E R T Y":
-                    keyMap[23] = Keys.D1;       greenMap[23] = "{HOME}";        orangeMap[23] = "{F1}";
-                    keyMap[22] = Keys.D2;       greenMap[22] = "{END}";         orangeMap[22] = "{F2}";
-                    keyMap[21] = Keys.D3;       greenMap[21] = "{PGUP}";        orangeMap[21] = "{F3}";
-                    keyMap[20] = Keys.D4;       greenMap[20] = "{PGDN}";        orangeMap[20] = "{F4}";
-                    keyMap[19] = Keys.D5;       greenMap[19] = "{INS}";         orangeMap[19] = "{F5}";
-                    keyMap[18] = Keys.D6;       greenMap[18] = "{DEL}";         orangeMap[18] = "{F6}";
-                    keyMap[17] = Keys.D7;       greenMap[17] = "{SCROLLLOCK}";  orangeMap[17] = "{F7}";
-                    keyMap[103] = Keys.D8;      greenMap[103] = "{BREAK}";      orangeMap[103] = "{F8}";
-                    keyMap[102] = Keys.D9;      greenMap[102] = "{F11}";        orangeMap[102] = "{F9}";
-                    keyMap[101] = Keys.D0;      greenMap[101] = "{F12}";        orangeMap[101] = "{F10}";
+                    keyMap[23] = Keys.D1;              greenMap[23] = "{F1}";      orangeMap[23] = "{INS}";
+                    keyMap[22] = Keys.D2;              greenMap[22] = "{F2}";      orangeMap[22] = "{HOME}";
+                    keyMap[21] = Keys.D3;              greenMap[21] = "{F3}";      orangeMap[21] = "{PGUP}";
+                    keyMap[20] = Keys.D4;              greenMap[20] = "{F4}";      orangeMap[20] = "{DEL}";
+                    keyMap[19] = Keys.D5;              greenMap[19] = "{F5}";      orangeMap[19] = "{END}";
+                    keyMap[18] = Keys.D6;              greenMap[18] = "{F6}";      orangeMap[18] = "{PGDN}";
+                    keyMap[17] = Keys.D7;              greenMap[17] = "{F7}";      orangeMap[17] = "{PRTSC}";
+                    keyMap[103] = Keys.D8;              greenMap[103] = "{F8}";      orangeMap[103] = "{PAUSE}";
+                    keyMap[102] = Keys.D9;              greenMap[102] = "{F9}";      orangeMap[102] = "{F11}";
+                    keyMap[101] = Keys.D0;              greenMap[101] = "{F10}";     orangeMap[101] = "{F12}";
 
                     keyMap[39] = Keys.A; greenMap[39] = "à"; orangeMap[39] = "&";
                     keyMap[38] = Keys.Z; greenMap[38] = "æ"; orangeMap[38] = "{~}";
@@ -1522,6 +1911,15 @@ namespace Xbox360WirelessChatpad
 
             // Small vibration to confirm the change
             HapticPulse();
+
+            // Show the PC mode / Game mode notification right away (the LED flashing below takes a moment)
+            try
+            {
+                parentWindow.BeginInvoke(new modeChangeCallback(parentWindow.modeChangeNotification), controllerNumber, mouseMode);
+            }
+            catch (Exception)
+            {
+            }
 
             if (mouseMode)
             {

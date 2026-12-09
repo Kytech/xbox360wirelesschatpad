@@ -150,7 +150,7 @@ Your settings are saved for next time.
 | Action | How |
 |---|---|
 | Connect the controller | Hold **Guide** |
-| Turn mouse mode on or off | Hold **Back + Start** for 1.5 s. The Chatpad flashes green when turned on and orange when turned off |
+| Switch between **PC mode** (mouse mode on) and **Game mode** (off) | Hold **Back + Start** for 1.5 s. You get a short vibration, a notification ("PC mode" / "Game mode") with a soft sound, and the Chatpad flashes green when turned on and orange when turned off |
 | Power off the controller (the program stays open) | Hold **LT + RT + Back** for 3 s. To reconnect, press **Guide** |
 
 ## Mouse mode controls
@@ -179,13 +179,17 @@ Use it to control Windows without a keyboard or mouse. While it is active, the c
 |---|---|
 | **Shift** | Capital letters |
 | **Orange + Shift** | Turns Caps Lock on or off (its LED lights up) |
-| **Green + 1…0** | Home, End, Page Up, Page Down, Insert, Delete, Scroll Lock, Break, F11, F12 |
-| **Orange + 1…0** | F1 … F10 |
+| **Green + 1…0** | F1 … F10 |
+| **Orange + 1…0** | Insert, Home, Page Up, Delete, End, Page Down, Print Screen, Pause/Break, F11, F12 |
 | **Green / Orange + letter** | Symbols and accented letters depending on the layout (for example, Orange + N = ñ on QWERTY) |
 | **Orange + Green** | Alt+Tab |
 | **Messenger** | Opens the Start menu |
 
 The Chatpad LEDs follow the state of Green, Orange, Messenger and Caps Lock.
+
+## Battery indicator
+
+The connection and mode notifications show the controller's battery at the right end (empty, low, medium or full). The System Tray icon tooltip also lists the battery of each connected controller, and every change is written to the log with its raw value.
 
 ## Common problems
 
