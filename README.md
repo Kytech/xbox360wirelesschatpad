@@ -112,13 +112,6 @@ Keep all files together. Do not move the executable separately.
   <img src="https://github.com/user-attachments/assets/9c11def1-0074-4083-a7e9-fcd6ca67b74f" alt="Controller 1 connected notification" width="360">
 </p>
 
-   `Controller 1 Dissconected`
-
-<p align="center">
-  <img src="https://github.com/user-attachments/assets/16b9e0e8-843c-42d7-8f34-42e19de3118d" alt="Controller 1 dissconected notification" width="360">
-</p>
-
-
 4. Test the Chatpad using the **Test Chatpad Here** box.
 
 
@@ -220,13 +213,10 @@ Start the program with the `/minimized` argument, or enable **Start in backgroun
     <td align="center" width="50%"><img src="https://github.com/user-attachments/assets/107876a9-389b-4dae-81dc-f85f57f0b8e0" alt="Controller 1 connected notification" width="340"><br><sub><b>Controller 1</b> connected</sub></td>
     <td align="center" width="50%"><img src="https://github.com/user-attachments/assets/d2410963-1ac9-481b-9269-82a759d9b4e1" alt="Controller 2 connected notification" width="340"><br><sub><b>Controller 2</b> connected</sub></td>
   </tr>
+  <tr>
+     <td align="center" width="50%"><img src="https://github.com/user-attachments/assets/16b9e0e8-843c-42d7-8f34-42e19de3118d" alt="Controller 1 dissconected notification" width="340"><br><sub><b>Controller 1</b> dissconected</sub></td>
+  </tr>
 </table>
-
-
-
-
-
-
 
 - The controller battery level is shown in the notifications, in the Guide menu (slots P1–P4) and in the tray icon tooltip.
 - In the tray menu you can enable or disable connection notifications, PC / Game mode notifications and sound. It also has test items for both types of notification.
