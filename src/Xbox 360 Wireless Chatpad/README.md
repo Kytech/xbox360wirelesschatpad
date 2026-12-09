@@ -312,7 +312,7 @@ Settings are saved automatically for future sessions.
 
 ---
 
-## 9. Using Other Programs
+## 9. Using Other Programs and Compatibility
 
 The virtual Xbox 360 controller is compatible with other XInput applications, including:
 
@@ -324,6 +324,20 @@ The virtual Xbox 360 controller is compatible with other XInput applications, in
 > [!IMPORTANT]
 > When using external controller-mapping software, the virtual controller is available to that application in Game Mode. However, built-in desktop shortcuts are disabled. Mouse Mode controls and external mappings cannot be used simultaneously.
 
+### Xbox Game Bar and the central Xbox (Guide) button
+
+- A **short tap** on the Guide button is forwarded to Windows through the virtual Xbox 360 controller, so Xbox Game Bar can open exactly as it does with a normal controller. This also works in mouse mode.
+- **Holding** the Guide button for 1 second opens this program's Guide menu instead, and the tap is not sent.
+- Windows only opens Game Bar if it is configured to do so: turn on **"Open Xbox Game Bar using this button on a controller"** in *Settings > Gaming > Xbox Game Bar*. Without that option the tap reaches Windows, but nothing opens.
+- While the Guide menu is open, nothing is sent to games or to the desktop.
+
+### Other controllers
+
+- This program only handles the **Xbox 360 Wireless Controller / Chatpad** through the Xbox 360 wireless receiver. Other controllers (USB, Bluetooth or other receivers) are not touched and keep using their own drivers.
+- Each connected wireless controller appears to Windows as a **virtual Xbox 360 controller** (XInput, via ViGEmBus), so games, emulators, Game Bar and tools such as JoyXoff treat it like any other Xbox 360 controller.
+- XInput supports a maximum of **four controllers in total**. The virtual controllers of this program share those four slots with any other XInput controller connected to the PC.
+- The Guide button only opens this program's menu for controllers connected through this program. Other controllers keep their normal Guide / Xbox button behavior.
+
 ---
 
 ## 10. Troubleshooting
@@ -334,7 +348,7 @@ The virtual Xbox 360 controller is compatible with other XInput applications, in
 | ViGEmBus Not Installed | Install ViGEmBus and restart Windows. |
 | Controller Does Not Connect | Check the receiver and hold Guide. |
 | Controller Not Detected in Games | Make sure the application is running and the controller is connected. |
-| Cursor Moves Instead of Controlling Games | Disable Mouse Mode using LB + RB + Back for 1.5 seconds. |
+| Cursor Moves Instead of Controlling Games | Disable Mouse Mode by holding Back + Start for 1.5 seconds. |
 | Triggers Are Not Analog | Disable Triggers as Buttons in settings. |
 | No Rumble | Check the game's or emulator's vibration settings. |
 | Keyboard Shortcuts Do Not Work | Make sure Mouse Mode is enabled and the modifier button is held. |
@@ -375,10 +389,10 @@ Libraries and dependencies:
 
 See [LICENSE](LICENSE) for licensing information.
 
-Free and open-source software, provided **AS IS**, without warranty of any kind. Use at your own risk.
+Provided **AS IS**, without warranty of any kind. Use at your own risk.
 
 This project is not affiliated with, endorsed by or sponsored by Microsoft or Xbox.
 
 <!-- TODO: add the author and link of the "Productivity Mode" variant this version is built on -->
 
-See license.md. Free and open-source software, provided "as is" and used at your own risk. Not affiliated with Microsoft or Xbox.
+See license.md. Provided "as is" and used at your own risk. Not affiliated with Microsoft or Xbox.
