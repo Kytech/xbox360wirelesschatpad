@@ -1,4 +1,4 @@
-# Xbox 360 Wireless Chatpad — ViGEm Edition
+# Xbox 360 Wireless Chatpad — ViGEm, Visual & Assets additions
 
 Use your Xbox 360 wireless controller and Chatpad on Windows 10/11.
 
@@ -22,6 +22,7 @@ This application allows you to use the original Xbox 360 Wireless Chatpad as a k
 - 🔋 **Battery Indicator:** Battery level of each controller in the connection notifications, the Guide menu and the system tray tooltip.
 - 🌙 **Background Start:** Run the program minimized in the system tray, without showing the window.
 - 🔔 **Notifications:** Animated connection / disconnection and PC mode / Game mode notifications, with sounds.
+- 🎨 **Customizable:** Replace the built-in sounds and the Guide button image with your own files.
 
 ---
 
@@ -35,10 +36,11 @@ This application allows you to use the original Xbox 360 Wireless Chatpad as a k
 6. [Chatpad Special Keys](#6-chatpad-special-keys)
 7. [Auto-Repeat](#7-auto-repeat)
 8. [Controller Settings](#8-controller-settings)
-9. [Using Other Programs and Compatibility](#9-using-other-programs-and-compatibility)
-10. [Troubleshooting](#10-troubleshooting)
-11. [Restore the Original Receiver Driver](#11-restore-the-original-receiver-driver)
-12. [Credits and License](#12-credits-and-license)
+9. [Customizing Sounds and Images](#9-customizing-sounds-and-images)
+10. [Using Other Programs and Compatibility](#10-using-other-programs-and-compatibility)
+11. [Troubleshooting](#11-troubleshooting)
+12. [Restore the Original Receiver Driver](#12-restore-the-original-receiver-driver)
+13. [Credits and License](#13-credits-and-license)
 
 ---
 
@@ -106,6 +108,10 @@ Keep all files together. Do not move the executable separately.
 
    `Controller 1 Connected`
 
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/9c11def1-0074-4083-a7e9-fcd6ca67b74f" alt="Controller 1 connected notification" width="360">
+</p>
+
 4. Test the Chatpad using the **Test Chatpad Here** box.
 
 
@@ -136,17 +142,18 @@ When minimized, the application moves to the Windows system tray, next to the cl
 | Mouse Mode | Controller controls the Windows desktop instead of sending gameplay input. |
 | Chatpad | Works as a keyboard in both modes. |
 
+Every time the mode changes, a [notification](#notifications-and-battery) tells you which mode is now active.
+
 The Guide button behaves differently depending on how long you press it:
 
 | Press | Action |
 |---|---|
-| Short tap | Opens Xbox Game Bar |
+| Short tap | Open Xbox Game Bar (if configured)|
 | Hold for 1 second | Opens the Guide menu (the controller vibrates briefly) |
 
 ### Guide Menu
 
 Hold the **Guide** button for 1 second. The screen dims, the panel opens with an Xbox 360–style animation and the controller gives a short vibration. While the menu is open, nothing is sent to games or to the desktop — this includes the Chatpad keys.
-
 
 | Control | Action |
 |---|---|
@@ -154,6 +161,14 @@ Hold the **Guide** button for 1 second. The screen dims, the panel opens with an
 | D-Pad ← / → or LB / RB | Change category (shown on the side tabs) |
 | A | Select |
 | B or Guide | Close the menu |
+
+<table align="center">
+  <tr>
+    <td align="center" width="33%"><img src="https://github.com/user-attachments/assets/62930c26-92ee-4d94-b508-93d34e0eb100" alt="Guide menu - Controller category" width="280"><br><sub><b>Controller</b></sub></td>
+    <td align="center" width="33%"><img src="https://github.com/user-attachments/assets/bf91fccb-c863-480f-a3a5-02da95240cfe" alt="Guide menu - System category" width="280"><br><sub><b>System</b></sub></td>
+    <td align="center" width="33%"><img src="https://github.com/user-attachments/assets/4727d5ce-e580-45a8-8117-949491d9bfac" alt="Guide menu - Settings category" width="280"><br><sub><b>Settings</b></sub></td>
+  </tr>
+</table>
 
 **Categories and options**
 
@@ -165,7 +180,11 @@ Hold the **Guide** button for 1 second. The screen dims, the panel opens with an
 
 **Controller tester**
 
-Shows the original Xbox 360 controller (top) and the Xbox 360 Chatpad seen from the front (bottom), both drawn from template images (`Resources\controller-template.png` and `Resources\chatpad-template.png`, embedded in the executable), and lights up everything you press: buttons, D-Pad, stick clicks, stick movement and how far each trigger is pressed. If a Chatpad is attached, its keys light up too, and pressing **Green**, **Orange** or **Shift** changes the key legends to the characters assigned to them (following the keyboard layout selected for that controller). If no Chatpad has been detected, it is drawn faded.
+Shows the original Xbox 360 controller (top) and the Xbox 360 Chatpad seen from the front (bottom), and lights up everything you press: buttons, D-Pad, stick clicks, stick movement and how far each trigger is pressed. If a Chatpad is attached, its keys light up too, and pressing Green, Orange or Shift changes the key legends to the characters assigned to them (following the keyboard layout selected for that controller). If no Chatpad has been detected, it is drawn faded.
+
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/51e71e8c-e37b-4be0-8b52-fd2654ba4e15" alt="Controller tester with Xbox 360 controller and Chatpad" width="520">
+</p>
 
 Because B is one of the buttons you can test, **hold B for 1 second** to go back to the menu.
 
@@ -184,9 +203,27 @@ Start the program with the `/minimized` argument, or enable **Start in backgroun
 ### Notifications and Battery
 
 - An animated notification appears when a controller connects or disconnects (with the player's ring quadrant, a title and a status line) and when the controller switches between PC mode and Game mode.
+
+<table align="center">
+  <tr>
+    <td align="center" width="50%"><img src="https://github.com/user-attachments/assets/6f6408a0-cb46-4fad-863c-29b1b0288e84" alt="PC mode notification" width="340"><br><sub><b>PC mode</b> (Mouse Mode on)</sub></td>
+    <td align="center" width="50%"><img src="https://github.com/user-attachments/assets/6a8572cf-4335-4b98-9b21-3dfb9d5b3216" alt="Game mode notification" width="340"><br><sub><b>Game mode</b> (Mouse Mode off)</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="https://github.com/user-attachments/assets/107876a9-389b-4dae-81dc-f85f57f0b8e0" alt="Controller 1 connected notification" width="340"><br><sub><b>Controller 1</b> connected</sub></td>
+    <td align="center" width="50%"><img src="https://github.com/user-attachments/assets/d2410963-1ac9-481b-9269-82a759d9b4e1" alt="Controller 2 connected notification" width="340"><br><sub><b>Controller 2</b> connected</sub></td>
+  </tr>
+  <tr>
+     <td align="center" width="50%"><img src="https://github.com/user-attachments/assets/16b9e0e8-843c-42d7-8f34-42e19de3118d" alt="Controller 1 dissconected notification" width="340"><br><sub><b>Controller 1</b> dissconected</sub></td>
+  </tr>
+</table>
+
 - The controller battery level is shown in the notifications, in the Guide menu (slots P1–P4) and in the tray icon tooltip.
 - In the tray menu you can enable or disable connection notifications, PC / Game mode notifications and sound. It also has test items for both types of notification.
 - Every battery value is written to `battery-log.csv` next to the program, for calibration.
+
+> [!NOTE]
+> The battery level sensor still needs calibration (work in progress), so the displayed level may not always match the real charge.
 
 ---
 
@@ -346,7 +383,30 @@ Settings are saved automatically for future sessions.
 
 ---
 
-## 9. Using Other Programs and Compatibility
+## 9. Customizing Sounds and Images
+
+the archives must stay next to the `.exe`. To change a sound or an image, replace the file with another one that has **exactly the same name** and restart the program. If a file is missing or damaged, the program uses the one embedded in the executable.
+
+| File | Description |
+|---|---|
+| `guide-button.png` | Guide button image shown in the notification (square PNG, with transparency) |
+| `connect.wav` | Sound played when a controller connects |
+| `disconnect.wav` | Sound played when a controller disconnects |
+| `mode.wav` | Alert for the PC mode / Game mode change |
+| `guide_open.wav` | Open the Guide menu |
+| `guide_close.wav` | Close the Guide menu |
+| `guide_select.wav` | Select an option |
+| `guide_change.wav` | Move the selection |
+| `guide_back.wav` | Go back |
+
+> [!IMPORTANT]
+> The `.wav` files must be 16-bit PCM (standard `.wav`).
+
+The sounds and the logo included with the program were created for this project and do not come from any third-party product.
+
+---
+
+## 10. Using Other Programs and Compatibility
 
 The virtual Xbox 360 controller is compatible with other XInput applications, including:
 
@@ -374,7 +434,7 @@ The virtual Xbox 360 controller is compatible with other XInput applications, in
 
 ---
 
-## 10. Troubleshooting
+## 11. Troubleshooting
 
 | Problem | Solution |
 |---|---|
@@ -385,11 +445,12 @@ The virtual Xbox 360 controller is compatible with other XInput applications, in
 | Cursor Moves Instead of Controlling Games | Disable Mouse Mode by holding Back + Start for 1.5 seconds. |
 | Triggers Are Not Analog | Disable Triggers as Buttons in settings. |
 | No Rumble | Check the game's or emulator's vibration settings. |
+| Battery Level Looks Wrong | The battery sensor is still being calibrated (work in progress). |
 | Keyboard Shortcuts Do Not Work | Make sure Mouse Mode is enabled and the modifier button is held. |
 
 ---
 
-## 11. Restore the Original Receiver Driver
+## 12. Restore the Original Receiver Driver
 
 To return the receiver to its normal Windows functionality:
 
@@ -406,7 +467,7 @@ Windows should reinstall its original driver.
 
 ---
 
-## 12. Credits and License
+## 13. Credits and License
 
 Based on the work of:
 
@@ -426,3 +487,4 @@ See [LICENSE](LICENSE) for licensing information.
 Provided **AS IS**, without warranty of any kind. Use at your own risk.
 
 This project is not affiliated with, endorsed by or sponsored by Microsoft or Xbox.
+
