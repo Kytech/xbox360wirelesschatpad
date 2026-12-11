@@ -561,6 +561,12 @@ namespace Xbox360WirelessChatpad
             sendData(rumble);
         }
 
+        // Used by the Guide menu's vibration test (large = left motor, small = right motor)
+        public void TestRumble(byte largeMotor, byte smallMotor)
+        {
+            SendRumble(largeMotor, smallMotor);
+        }
+
         // The wireless receiver's battery byte is not a plain 0-255 percentage.
         // Captures documented by xboxdrv show battery notifications such as:
         //   00 00 00 13 A2  (battery status)

@@ -163,7 +163,14 @@ namespace Xbox360WirelessChatpad
             { "cat_config",     new[] { "Configuraciones", "Settings" } },
 
             { "a_tester",       new[] { "Tester de mando", "Controller tester" } },
+            { "a_rumble",       new[] { "Prueba de vibración", "Vibration test" } },
             { "a_poweroff",     new[] { "Apagar mando", "Turn off controller" } },
+
+            { "r_title",        new[] { "Prueba de vibración", "Vibration test" } },
+            { "r_left",         new[] { "Motor izquierdo (grave)  ·  LT", "Left motor (low)  ·  LT" } },
+            { "r_right",        new[] { "Motor derecho (agudo)  ·  RT", "Right motor (high)  ·  RT" } },
+            { "r_hint",         new[] { "LT / RT: vibrar     A: pulso     B: salir", "LT / RT: rumble     A: pulse     B: exit" } },
+            { "r_nocontroller", new[] { "No se pudo enviar la vibración a este mando", "Could not send rumble to this controller" } },
             { "a_disable",      new[] { "Desactivar controlador", "Disable controller" } },
             { "a_program",      new[] { "Configuración", "Settings" } },
             { "a_shutdown",     new[] { "Apagar sistema", "Shut down" } },
@@ -236,7 +243,7 @@ namespace Xbox360WirelessChatpad
     // ------------------------------------------------------------------
     internal enum GuideAction
     {
-        Tester, PowerOffController, DisableController, OpenProgram,
+        Tester, RumbleTest, PowerOffController, DisableController, OpenProgram,
         Shutdown, Restart, Sleep, Lock,
         Language, ControllerSettings
     }
@@ -1384,7 +1391,7 @@ namespace Xbox360WirelessChatpad
         private static readonly string[] CategoryKeys = { "cat_controller", "cat_system", "cat_config" };
         private static readonly GuideAction[][] Catalog = new GuideAction[][]
         {
-            new GuideAction[] { GuideAction.Tester, GuideAction.PowerOffController, GuideAction.DisableController, GuideAction.OpenProgram },
+            new GuideAction[] { GuideAction.Tester, GuideAction.RumbleTest, GuideAction.PowerOffController, GuideAction.DisableController, GuideAction.OpenProgram },
             new GuideAction[] { GuideAction.Shutdown, GuideAction.Restart, GuideAction.Sleep, GuideAction.Lock },
             new GuideAction[] { GuideAction.Language, GuideAction.ControllerSettings }
         };
@@ -1394,6 +1401,7 @@ namespace Xbox360WirelessChatpad
             switch (a)
             {
                 case GuideAction.Tester: return "a_tester";
+                case GuideAction.RumbleTest: return "a_rumble";
                 case GuideAction.PowerOffController: return "a_poweroff";
                 case GuideAction.DisableController: return "a_disable";
                 case GuideAction.OpenProgram: return "a_program";
@@ -1434,6 +1442,17 @@ namespace Xbox360WirelessChatpad
         private bool testerBHeld;
         private long testerBStartMs;
 
+        // prueba de vibración: LT = motor izquierdo (grave), RT = motor derecho (agudo), A = pulso de ambos
+        private const int RUMBLE_PULSE_MS = 600;
+        private bool rumbleActive;
+        private byte rumbleTrigL, rumbleTrigR;      // gatillos actuales
+        private byte rumbleOutL, rumbleOutR;        // valores que se están enviando al mando
+        private bool rumbleSentOnce;
+        private long rumblePulseEndMs;
+        private readonly Timer rumbleTimer = new Timer();
+        private readonly Stopwatch rumbleClock = new Stopwatch();
+        public Action<byte, byte> RumbleSender;     // la ventana principal lo conecta al mando que abrió el menú
+
         // confirmación de acciones peligrosas (apagar, reiniciar, suspender, bloquear, apagar/desactivar mando)
         private bool confirmActive;
         private GuideAction confirmAction;
@@ -1461,6 +1480,8 @@ namespace Xbox360WirelessChatpad
             animTimer.Tick += OnAnimTick;
             clockTimer.Interval = 1000;
             clockTimer.Tick += delegate { Invalidate(); };
+            rumbleTimer.Interval = 40;
+            rumbleTimer.Tick += OnRumbleTick;
         }
 
         public bool IsClosing { get { return closing; } }
@@ -1601,6 +1622,7 @@ namespace Xbox360WirelessChatpad
             {
                 animTimer.Dispose();
                 clockTimer.Dispose();
+                rumbleTimer.Dispose();
             }
             base.Dispose(disposing);
         }
@@ -1638,6 +1660,9 @@ namespace Xbox360WirelessChatpad
                 case GuideAction.Tester:
                     EnterTester();
                     break;
+                case GuideAction.RumbleTest:
+                    EnterRumble();
+                    break;
                 case GuideAction.Language:
                     GuideLang.Toggle();
                     Invalidate();
@@ -1651,6 +1676,157 @@ namespace Xbox360WirelessChatpad
                     Action<GuideAction> handler = ItemSelected;
                     if (handler != null) handler(action);
                     break;
+            }
+        }
+
+        // ---------- Prueba de vibración ----------
+
+        private void EnterRumble()
+        {
+            rumbleActive = true;
+            rumbleTrigL = rumbleTrigR = 0;
+            rumbleOutL = rumbleOutR = 0;
+            rumbleSentOnce = false;
+            rumblePulseEndMs = 0;
+            rumbleClock.Restart();
+            rumbleTimer.Start();
+            Invalidate();
+        }
+
+        // Envía el estado de los motores al mando (solo si cambió, salvo que se fuerce)
+        private void SendRumbleState(byte l, byte r, bool force)
+        {
+            if (!force && rumbleSentOnce && l == rumbleOutL && r == rumbleOutR) return;
+            rumbleOutL = l;
+            rumbleOutR = r;
+            rumbleSentOnce = true;
+            try
+            {
+                Action<byte, byte> sender = RumbleSender;
+                if (sender != null) sender(l, r);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("[Rumble] " + ex.Message);
+            }
+        }
+
+        private void OnRumbleTick(object sender, EventArgs e)
+        {
+            if (!rumbleActive) return;
+            bool pulsing = rumbleClock.ElapsedMilliseconds < rumblePulseEndMs;
+            byte l = pulsing ? (byte)255 : rumbleTrigL;
+            byte r = pulsing ? (byte)255 : rumbleTrigR;
+            // Los gatillos generan muchos valores distintos: se agrupan en pasos de 8 para no saturar el receptor
+            if (!pulsing)
+            {
+                l = (byte)(l < 8 ? 0 : (l / 8) * 8);
+                r = (byte)(r < 8 ? 0 : (r / 8) * 8);
+            }
+            if (!rumbleSentOnce || l != rumbleOutL || r != rumbleOutR)
+            {
+                SendRumbleState(l, r, false);
+                Invalidate();
+            }
+            else if (pulsing)
+            {
+                Invalidate();
+            }
+            if (!pulsing) rumblePulseEndMs = 0;
+        }
+
+        private void StartRumblePulse()
+        {
+            rumblePulseEndMs = rumbleClock.ElapsedMilliseconds + RUMBLE_PULSE_MS;
+            GuideSounds.Play(GuideSounds.Select);
+        }
+
+        // Para los motores y sale de la prueba (siempre envía 0,0)
+        private void StopRumble()
+        {
+            if (!rumbleActive) return;
+            rumbleActive = false;
+            rumbleTimer.Stop();
+            rumbleTrigL = rumbleTrigR = 0;
+            SendRumbleState(0, 0, true);
+        }
+
+        private void ExitRumble()
+        {
+            StopRumble();
+            GuideSounds.Play(GuideSounds.Back);
+            Invalidate();
+        }
+
+        private void DrawRumble(Graphics g)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            float u = Math.Max(0.8f, Math.Min(1.6f, ClientSize.Height / 1080f));
+
+            using (SolidBrush dim = new SolidBrush(Color.FromArgb(190, 0, 0, 0)))
+                g.FillRectangle(dim, 0, 0, ClientSize.Width, ClientSize.Height);
+
+            float w = Math.Min(ClientSize.Width - 80 * u, 640 * u);
+            float h = 330 * u;
+            float x = (ClientSize.Width - w) / 2f;
+            float y = (ClientSize.Height - h) / 2f;
+
+            using (GraphicsPath path = TesterRenderer.RoundRect(x, y, w, h, 10 * u))
+            using (LinearGradientBrush bg = new LinearGradientBrush(new RectangleF(x, y, w, h),
+                Color.FromArgb(250, 252, 255), Color.FromArgb(226, 234, 244), LinearGradientMode.Vertical))
+                g.FillPath(bg, path);
+
+            using (StringFormat left = new StringFormat())
+            using (StringFormat center = new StringFormat())
+            {
+                left.Alignment = StringAlignment.Near;
+                left.LineAlignment = StringAlignment.Center;
+                center.Alignment = StringAlignment.Center;
+                center.LineAlignment = StringAlignment.Center;
+
+                using (Font tf = new Font("Segoe UI Semibold", 26 * u, FontStyle.Regular, GraphicsUnit.Pixel))
+                using (SolidBrush tb = new SolidBrush(Color.FromArgb(40, 50, 64)))
+                    g.DrawString(GuideLang.T("r_title"), tf, tb, new RectangleF(x + 24 * u, y + 16 * u, w - 48 * u, 48 * u), center);
+
+                float barX = x + 28 * u;
+                float barW = w - 56 * u;
+                float barH = 26 * u;
+                DrawMotorBar(g, u, left, barX, y + 82 * u, barW, barH, GuideLang.T("r_left"), rumbleOutL);
+                DrawMotorBar(g, u, left, barX, y + 164 * u, barW, barH, GuideLang.T("r_right"), rumbleOutR);
+
+                using (Font hf = new Font("Segoe UI", 16 * u, FontStyle.Regular, GraphicsUnit.Pixel))
+                using (SolidBrush hb = new SolidBrush(Color.FromArgb(90, 104, 122)))
+                    g.DrawString(GuideLang.T("r_hint"), hf, hb, new RectangleF(x + 16 * u, y + h - 62 * u, w - 32 * u, 40 * u), center);
+            }
+        }
+
+        private void DrawMotorBar(Graphics g, float u, StringFormat fmt, float x, float y, float w, float h, string label, byte value)
+        {
+            using (Font lf = new Font("Segoe UI Semibold", 17 * u, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (SolidBrush lb = new SolidBrush(Color.FromArgb(60, 72, 90)))
+                g.DrawString(label, lf, lb, new RectangleF(x, y - 30 * u, w - 80 * u, 26 * u), fmt);
+
+            string pct = ((int)Math.Round(value * 100.0 / 255.0)).ToString() + " %";
+            using (StringFormat right = new StringFormat())
+            using (Font pf = new Font("Segoe UI Semibold", 17 * u, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (SolidBrush pb = new SolidBrush(Color.FromArgb(60, 72, 90)))
+            {
+                right.Alignment = StringAlignment.Far;
+                right.LineAlignment = StringAlignment.Center;
+                g.DrawString(pct, pf, pb, new RectangleF(x + w - 80 * u, y - 30 * u, 80 * u, 26 * u), right);
+            }
+
+            using (GraphicsPath track = TesterRenderer.RoundRect(x, y, w, h, 6 * u))
+            using (SolidBrush tb = new SolidBrush(Color.FromArgb(206, 218, 232)))
+                g.FillPath(tb, track);
+
+            float fillW = w * (value / 255f);
+            if (fillW >= 1f)
+            {
+                using (GraphicsPath fillPath = TesterRenderer.RoundRect(x, y, Math.Max(fillW, 12 * u), h, 6 * u))
+                using (SolidBrush fb = new SolidBrush(Color.FromArgb(52, 150, 56)))
+                    g.FillPath(fb, fillPath);
             }
         }
 
@@ -1815,6 +1991,16 @@ namespace Xbox360WirelessChatpad
                 return;
             }
 
+            if (rumbleActive)
+            {
+                rumbleTrigL = s.LT;
+                rumbleTrigR = s.RT;
+                if (s.B && !p.B) ExitRumble();
+                else if (s.Guide && !p.Guide) BeginClose(true);
+                else if (s.A && !p.A) StartRumblePulse();
+                return;
+            }
+
             if (confirmActive)
             {
                 if (s.B && !p.B) ConfirmCancel();
@@ -1848,6 +2034,7 @@ namespace Xbox360WirelessChatpad
         public void BeginClose(bool playSound)
         {
             if (closing || IsDisposed) return;
+            StopRumble();   // los motores se paran antes de que la ventana suelte el control del mando
             if (playSound) GuideSounds.Play(GuideSounds.Close);
             if (!closeFired)
             {
@@ -1869,6 +2056,17 @@ namespace Xbox360WirelessChatpad
             if (testerActive)
             {
                 if (e.KeyCode == Keys.Escape || e.KeyCode == Keys.Back) { ExitTester(); e.Handled = true; }
+                return;
+            }
+            if (rumbleActive)
+            {
+                switch (e.KeyCode)
+                {
+                    case Keys.Enter:
+                    case Keys.Space: StartRumblePulse(); e.Handled = true; break;
+                    case Keys.Escape:
+                    case Keys.Back: ExitRumble(); e.Handled = true; break;
+                }
                 return;
             }
             if (confirmActive)
@@ -1905,6 +2103,8 @@ namespace Xbox360WirelessChatpad
             GuideRenderer.Draw(e.Graphics, ClientSize, BuildModel(), anim, "Xbox Guide",
                 GuideLang.T("h_select"), GuideLang.T("h_back"), GuideLang.T("h_category"),
                 GuideLang.T("h_holdb"), GuideLang.T("t_chatpad_on"), GuideLang.T("t_chatpad_off"));
+            if (rumbleActive && !closing)
+                DrawRumble(e.Graphics);
             if (confirmActive && !closing)
                 DrawConfirm(e.Graphics);
         }

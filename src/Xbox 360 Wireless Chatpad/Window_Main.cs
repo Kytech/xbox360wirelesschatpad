@@ -189,6 +189,8 @@ namespace Xbox360WirelessChatpad
             {
                 created.ChatpadProvider = delegate { return xboxControllers[ctrlIndex].GetChatpadSnapshot(); };
                 created.LegendProvider = delegate (int code, int layer) { return xboxControllers[ctrlIndex].GetChatpadLegend(code, layer); };
+                // The vibration test drives the motors of the controller that opened the menu
+                created.RumbleSender = delegate (byte large, byte small) { xboxControllers[ctrlIndex].TestRumble(large, small); };
             }
             // Se libera el control del mando en cuanto empieza la animación de cierre
             created.MenuClosed += delegate
