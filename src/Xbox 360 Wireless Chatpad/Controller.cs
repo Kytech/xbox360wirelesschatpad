@@ -192,6 +192,17 @@ namespace Xbox360WirelessChatpad
         private bool padConnected = false;
         private readonly object padLock = new object();
 
+        // Virtual Guide button: it is pressed for a fixed time (GUIDE_PULSE_MS) and then released
+        // by a timer. The receiver only sends a packet when something changes, so relying on
+        // "the next packet" to release it left the button stuck (or pressed for only a few ms,
+        // which Game Bar often missed).
+        private const int GUIDE_PULSE_MS = 120;
+        private bool guideVirtualDown;
+        private System.Threading.Timer guidePulseTimer;
+        private ushort lastPadButtons;
+        private short lastPadLX, lastPadLY, lastPadRX, lastPadRY;
+        private byte lastPadLT, lastPadRT;
+
         // Serializes writes to the receiver (keep-alive, LEDs and rumble share the endpoint)
         private readonly object sendLock = new object();
 
@@ -203,8 +214,8 @@ namespace Xbox360WirelessChatpad
         private int lastBatteryRaw = -1;
 
         // Guide button: a short tap is forwarded to Windows/Xbox Game Bar;
-        // holding it for one second opens this application's Guide overlay.
-        private const int GUIDE_MENU_HOLD_MS = 1000;
+        // holding it for two seconds opens this application's Guide overlay.
+        private const int GUIDE_MENU_HOLD_MS = 2000;
         private DateTime guidePressStartedUtc;
         private bool guidePressPending;
         private bool guideTapPulsePending;
@@ -398,6 +409,16 @@ namespace Xbox360WirelessChatpad
                 if (pad == null || !padConnected)
                     return;
 
+                // Remember the real state so the Guide pulse can be released later
+                lastPadButtons = buttons;
+                lastPadLX = lx; lastPadLY = ly; lastPadRX = rx; lastPadRY = ry;
+                lastPadLT = lt; lastPadRT = rt;
+
+                // The physical Guide bit never goes straight to the virtual pad: only the timed pulse does
+                buttons = (ushort)(buttons & ~0x0400);
+                if (guideVirtualDown)
+                    buttons = (ushort)(buttons | 0x0400);
+
                 for (int i = 0; i < PadMasks.Length; i++)
                     pad.SetButtonState(PadButtons[i], (buttons & PadMasks[i]) != 0);
 
@@ -408,6 +429,42 @@ namespace Xbox360WirelessChatpad
                 pad.SetSliderValue(Xbox360Slider.LeftTrigger, lt);
                 pad.SetSliderValue(Xbox360Slider.RightTrigger, rt);
                 pad.SubmitReport();
+            }
+        }
+
+        // Presses the virtual Guide button for GUIDE_PULSE_MS and releases it with a timer,
+        // independent of whether more packets arrive from the controller.
+        private void StartGuidePulse()
+        {
+            lock (padLock)
+            {
+                if (pad == null || !padConnected)
+                    return;
+                if (guidePulseTimer != null) { guidePulseTimer.Dispose(); guidePulseTimer = null; }
+                guideVirtualDown = true;
+            }
+            SubmitPad(lastPadButtons, lastPadLX, lastPadLY, lastPadRX, lastPadRY, lastPadLT, lastPadRT);
+
+            lock (padLock)
+            {
+                guidePulseTimer = new System.Threading.Timer(EndGuidePulse, null,
+                    GUIDE_PULSE_MS, System.Threading.Timeout.Infinite);
+            }
+        }
+
+        private void EndGuidePulse(object state)
+        {
+            try
+            {
+                lock (padLock)
+                {
+                    guideVirtualDown = false;
+                    if (guidePulseTimer != null) { guidePulseTimer.Dispose(); guidePulseTimer = null; }
+                }
+                SubmitPad(lastPadButtons, lastPadLX, lastPadLY, lastPadRX, lastPadRY, lastPadLT, lastPadRT);
+            }
+            catch (Exception)
+            {
             }
         }
 
@@ -1064,15 +1121,18 @@ namespace Xbox360WirelessChatpad
                 if (!guide && prevGuide)
                 {
                     if (guideHoldTimer != null) { guideHoldTimer.Dispose(); guideHoldTimer = null; }
+                    bool startPulse = false;
                     lock (guideLock)
                     {
                         if (guidePressPending)
                         {
-                            // Short press: send one Guide-button report after release.
+                            // Short press: forward a timed Guide press to Game Bar.
                             guidePressPending = false;
-                            guideTapPulsePending = true;
+                            startPulse = true;
                         }
                     }
+                    if (startPulse)
+                        StartGuidePulse();
                 }
             }
 
@@ -1399,13 +1459,8 @@ namespace Xbox360WirelessChatpad
 
             // Suppress Guide while the hold duration is undecided. On release,
             // emit a one-report pulse so a normal tap still opens Xbox Game Bar.
-            if (guidePressPending)
-                padButtons = (ushort)(padButtons & ~0x0400);
-            if (guideTapPulsePending)
-            {
-                padButtons = (ushort)(padButtons | 0x0400);
-                guideTapPulsePending = false;
-            }
+            // (SubmitPad masks the physical Guide bit; the timed pulse is the only way it gets through.)
+            padButtons = (ushort)(padButtons & ~0x0400);
 
             SubmitPad(padButtons, padLX, padLY, padRX, padRY, padLT, padRT);
 

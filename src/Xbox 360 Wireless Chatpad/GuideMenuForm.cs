@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Media;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -32,9 +33,21 @@ namespace Xbox360WirelessChatpad
         [DllImport("winmm.dll", CharSet = CharSet.Auto)]
         private static extern int mciSendString(string command, StringBuilder returnValue, int returnLength, IntPtr hwndCallback);
 
+        [DllImport("winmm.dll", CharSet = CharSet.Auto)]
+        private static extern bool mciGetErrorString(int errorCode, StringBuilder buffer, int bufferLength);
+
         private static readonly object sync = new object();
         private static readonly Dictionary<string, string> opened = new Dictionary<string, string>();
+        // Sonidos que MCI no pudo abrir/reproducir: se usan con SoundPlayer (mismo método que connect.wav)
+        private static readonly Dictionary<string, SoundPlayer> fallback = new Dictionary<string, SoundPlayer>();
         private static string folder;
+
+        private static void LogMci(string what, string name, int err)
+        {
+            StringBuilder sb = new StringBuilder(256);
+            mciGetErrorString(err, sb, sb.Capacity);
+            Debug.WriteLine("[GuideSounds] " + what + " '" + name + "' fallo MCI " + err + ": " + sb);
+        }
 
         public static void Play(string name)
         {
@@ -42,20 +55,62 @@ namespace Xbox360WirelessChatpad
             {
                 lock (sync)
                 {
+                    // Si MCI ya falló con este sonido, usar SoundPlayer directamente
+                    SoundPlayer sp;
+                    if (fallback.TryGetValue(name, out sp))
+                    {
+                        sp.Play();
+                        return;
+                    }
+
                     if (!opened.ContainsKey(name))
                     {
                         string path = Extract(name);
                         if (path == null) return;
-                        mciSendString("open \"" + path + "\" type waveaudio alias " + name, null, 0, IntPtr.Zero);
+
+                        mciSendString("close " + name, null, 0, IntPtr.Zero);   // limpia un alias previo, si lo hubiera
+                        int err = mciSendString("open \"" + path + "\" type waveaudio alias " + name, null, 0, IntPtr.Zero);
+                        if (err != 0)
+                        {
+                            LogMci("open", path, err);
+                            UseFallback(name, path);
+                            return;
+                        }
                         opened[name] = path;
                     }
+
                     // "from 0" reinicia el sonido si ya estaba sonando
-                    mciSendString("play " + name + " from 0", null, 0, IntPtr.Zero);
+                    int playErr = mciSendString("play " + name + " from 0", null, 0, IntPtr.Zero);
+                    if (playErr != 0)
+                    {
+                        LogMci("play", name, playErr);
+                        string path = opened[name];
+                        mciSendString("close " + name, null, 0, IntPtr.Zero);
+                        opened.Remove(name);
+                        UseFallback(name, path);
+                    }
                 }
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 // Un fallo de audio nunca debe romper el menú
+                Debug.WriteLine("[GuideSounds] " + name + ": " + ex.Message);
+            }
+        }
+
+        // Reproduce con SoundPlayer (admite los .wav con cabecera de 18 bytes / bloque LIST)
+        private static void UseFallback(string name, string path)
+        {
+            try
+            {
+                SoundPlayer sp = new SoundPlayer(path);
+                sp.Load();                 // valida el archivo; lanza excepción si no es PCM válido
+                fallback[name] = sp;
+                sp.Play();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("[GuideSounds] SoundPlayer tambien fallo con " + path + ": " + ex.Message);
             }
         }
 
@@ -123,6 +178,16 @@ namespace Xbox360WirelessChatpad
             { "h_back",         new[] { "Atrás", "Back" } },
             { "h_category",     new[] { "Categoría", "Category" } },
             { "h_holdb",        new[] { "Mantén B para volver", "Hold B to go back" } },
+
+            { "c_poweroff",     new[] { "¿Apagar el mando?", "Turn off the controller?" } },
+            { "c_disable",      new[] { "¿Desactivar el controlador?", "Disable the controller?" } },
+            { "c_disable_note", new[] { "Se cerrará el programa por completo.", "The program will close completely." } },
+            { "c_shutdown",     new[] { "¿Apagar el sistema?", "Shut down the system?" } },
+            { "c_restart",      new[] { "¿Reiniciar el sistema?", "Restart the system?" } },
+            { "c_sleep",        new[] { "¿Suspender el sistema?", "Put the system to sleep?" } },
+            { "c_lock",         new[] { "¿Bloquear el sistema?", "Lock the system?" } },
+            { "c_cancel",       new[] { "Cancelar", "Cancel" } },
+            { "c_confirm",      new[] { "Confirmar", "Confirm" } },
 
             { "t_title",        new[] { "Tester de mando", "Controller tester" } },
             { "t_chatpad_on",   new[] { "Chatpad conectado", "Chatpad connected" } },
@@ -1369,6 +1434,11 @@ namespace Xbox360WirelessChatpad
         private bool testerBHeld;
         private long testerBStartMs;
 
+        // confirmación de acciones peligrosas (apagar, reiniciar, suspender, bloquear, apagar/desactivar mando)
+        private bool confirmActive;
+        private GuideAction confirmAction;
+        private int confirmSel;      // 0 = Cancelar (por defecto), 1 = Confirmar
+
         public event Action<GuideAction> ItemSelected;
         public event Action MenuClosed;
         public Func<ChatpadSnapshot> ChatpadProvider;
@@ -1573,9 +1643,138 @@ namespace Xbox360WirelessChatpad
                     Invalidate();
                     break;
                 default:
+                    if (NeedsConfirm(action))
+                    {
+                        OpenConfirm(action);
+                        break;
+                    }
                     Action<GuideAction> handler = ItemSelected;
                     if (handler != null) handler(action);
                     break;
+            }
+        }
+
+        // ---------- Confirmación ----------
+
+        private static bool NeedsConfirm(GuideAction a)
+        {
+            switch (a)
+            {
+                case GuideAction.PowerOffController:
+                case GuideAction.DisableController:
+                case GuideAction.Shutdown:
+                case GuideAction.Restart:
+                case GuideAction.Sleep:
+                case GuideAction.Lock:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static string ConfirmKey(GuideAction a)
+        {
+            switch (a)
+            {
+                case GuideAction.PowerOffController: return "c_poweroff";
+                case GuideAction.DisableController: return "c_disable";
+                case GuideAction.Shutdown: return "c_shutdown";
+                case GuideAction.Restart: return "c_restart";
+                case GuideAction.Sleep: return "c_sleep";
+                case GuideAction.Lock: return "c_lock";
+                default: return "c_confirm";
+            }
+        }
+
+        private void OpenConfirm(GuideAction action)
+        {
+            confirmAction = action;
+            confirmSel = 0;          // empieza en "Cancelar" para evitar accidentes
+            confirmActive = true;
+            Invalidate();
+        }
+
+        private void ConfirmMove()
+        {
+            confirmSel = 1 - confirmSel;
+            GuideSounds.Play(GuideSounds.Change);
+            Invalidate();
+        }
+
+        private void ConfirmCancel()
+        {
+            confirmActive = false;
+            GuideSounds.Play(GuideSounds.Back);
+            Invalidate();
+        }
+
+        private void ConfirmAccept()
+        {
+            if (confirmSel == 0) { ConfirmCancel(); return; }
+            confirmActive = false;
+            GuideSounds.Play(GuideSounds.Select);
+            Invalidate();
+            Action<GuideAction> handler = ItemSelected;
+            if (handler != null) handler(confirmAction);
+        }
+
+        private void DrawConfirm(Graphics g)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            float u = Math.Max(0.8f, Math.Min(1.6f, ClientSize.Height / 1080f));
+
+            using (SolidBrush dim = new SolidBrush(Color.FromArgb(170, 0, 0, 0)))
+                g.FillRectangle(dim, 0, 0, ClientSize.Width, ClientSize.Height);
+
+            string question = GuideLang.T(ConfirmKey(confirmAction));
+            string note = confirmAction == GuideAction.DisableController ? GuideLang.T("c_disable_note") : null;
+            float w = Math.Min(ClientSize.Width - 80 * u, 560 * u);
+            float h = (note == null ? 190 : 225) * u;
+            float x = (ClientSize.Width - w) / 2f;
+            float y = (ClientSize.Height - h) / 2f;
+
+            using (GraphicsPath path = TesterRenderer.RoundRect(x, y, w, h, 10 * u))
+            using (LinearGradientBrush bg = new LinearGradientBrush(new RectangleF(x, y, w, h),
+                Color.FromArgb(250, 252, 255), Color.FromArgb(226, 234, 244), LinearGradientMode.Vertical))
+                g.FillPath(bg, path);
+
+            using (StringFormat center = new StringFormat())
+            {
+                center.Alignment = StringAlignment.Center;
+                center.LineAlignment = StringAlignment.Center;
+                center.Trimming = StringTrimming.EllipsisCharacter;
+
+                float textTop = y + 20 * u;
+                using (Font qFont = new Font("Segoe UI Semibold", 26 * u, FontStyle.Regular, GraphicsUnit.Pixel))
+                using (SolidBrush qBrush = new SolidBrush(Color.FromArgb(40, 50, 64)))
+                    g.DrawString(question, qFont, qBrush, new RectangleF(x + 16 * u, textTop, w - 32 * u, 50 * u), center);
+
+                if (note != null)
+                {
+                    using (Font nFont = new Font("Segoe UI", 17 * u, FontStyle.Regular, GraphicsUnit.Pixel))
+                    using (SolidBrush nBrush = new SolidBrush(Color.FromArgb(90, 104, 122)))
+                        g.DrawString(note, nFont, nBrush, new RectangleF(x + 16 * u, textTop + 50 * u, w - 32 * u, 30 * u), center);
+                }
+
+                float gap = 20 * u;
+                float bw = (w - gap * 3) / 2f;
+                float bh = 50 * u;
+                float by = y + h - bh - 24 * u;
+                string[] labels = { GuideLang.T("c_cancel"), GuideLang.T("c_confirm") };
+                for (int i = 0; i < 2; i++)
+                {
+                    bool sel = confirmSel == i;
+                    float bx = x + gap + i * (bw + gap);
+                    Color fill = sel ? Color.FromArgb(52, 150, 56) : Color.FromArgb(206, 218, 232);
+                    Color txt = sel ? Color.White : Color.FromArgb(78, 100, 128);
+                    using (GraphicsPath bp = TesterRenderer.RoundRect(bx, by, bw, bh, 6 * u))
+                    using (SolidBrush fb = new SolidBrush(fill))
+                        g.FillPath(fb, bp);
+                    using (Font bf = new Font("Segoe UI Semibold", 20 * u, FontStyle.Regular, GraphicsUnit.Pixel))
+                    using (SolidBrush tb = new SolidBrush(txt))
+                        g.DrawString(labels[i], bf, tb, new RectangleF(bx, by, bw, bh), center);
+                }
             }
         }
 
@@ -1613,6 +1812,16 @@ namespace Xbox360WirelessChatpad
                 if (s.B && !p.B) { testerBHeld = true; testerBStartMs = animClock.ElapsedMilliseconds; }
                 else if (!s.B) testerBHeld = false;
                 Invalidate();
+                return;
+            }
+
+            if (confirmActive)
+            {
+                if (s.B && !p.B) ConfirmCancel();
+                else if (s.Guide && !p.Guide) BeginClose(true);
+                else if ((s.Left && !p.Left) || (s.Right && !p.Right) || (s.Up && !p.Up) || (s.Down && !p.Down)
+                    || (s.LB && !p.LB) || (s.RB && !p.RB)) ConfirmMove();
+                else if (s.A && !p.A) ConfirmAccept();
                 return;
             }
 
@@ -1662,6 +1871,20 @@ namespace Xbox360WirelessChatpad
                 if (e.KeyCode == Keys.Escape || e.KeyCode == Keys.Back) { ExitTester(); e.Handled = true; }
                 return;
             }
+            if (confirmActive)
+            {
+                switch (e.KeyCode)
+                {
+                    case Keys.Left:
+                    case Keys.Right:
+                    case Keys.Up:
+                    case Keys.Down: ConfirmMove(); e.Handled = true; break;
+                    case Keys.Enter: ConfirmAccept(); e.Handled = true; break;
+                    case Keys.Escape:
+                    case Keys.Back: ConfirmCancel(); e.Handled = true; break;
+                }
+                return;
+            }
             switch (e.KeyCode)
             {
                 case Keys.Up: MoveSelection(-1); e.Handled = true; break;
@@ -1682,6 +1905,8 @@ namespace Xbox360WirelessChatpad
             GuideRenderer.Draw(e.Graphics, ClientSize, BuildModel(), anim, "Xbox Guide",
                 GuideLang.T("h_select"), GuideLang.T("h_back"), GuideLang.T("h_category"),
                 GuideLang.T("h_holdb"), GuideLang.T("t_chatpad_on"), GuideLang.T("t_chatpad_off"));
+            if (confirmActive && !closing)
+                DrawConfirm(e.Graphics);
         }
     }
 }
