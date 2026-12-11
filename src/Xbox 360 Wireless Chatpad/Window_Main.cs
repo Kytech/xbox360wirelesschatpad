@@ -1,5 +1,7 @@
-﻿using System;
+using System;
 using System.Windows.Forms;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace Xbox360WirelessChatpad
 {
@@ -7,16 +9,49 @@ namespace Xbox360WirelessChatpad
     delegate void controllerDisconnectCallback(int ctrl);
     delegate void controllerConnectCallback(int ctrl);
     delegate void mouseModeLabelCallback(int ctrl, bool modeStatus);
+    delegate void modeChangeCallback(int ctrl, bool pcMode);
+    delegate void batteryCallback(int ctrl, int level, byte raw);
     delegate void logCallback(string message);
 
     public partial class Window_Main : Form
     {
+        private GuideMenuForm guideMenu;
+        private int guideMenuController = 0;
+        private volatile bool guideMenuOpenFlag = false;
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool LockWorkStation();
         // The Xbox Wireless Receiver connected to the computer via USB
         private Receiver xboxReceiver;
 
         // The Xbox Wireless Controllers. Each controller is comprised of a
         // Gamepad (Joystick and Buttons) and a Chatpad (Attached Keyboard)
         private Controller[] xboxControllers = new Controller[4];
+
+        // Last known connection state of each controller (index 1 to 4), used to show the
+        // connection notification only when the state actually changes
+        private bool[] controllerConnectedState = new bool[5];
+
+        // Last known battery level of each controller (index 1 to 4):
+        // -1 = unknown, 0 = empty, 1 = low, 2 = medium, 3 = full
+        private int[] controllerBattery = new int[5] { -1, -1, -1, -1, -1 };
+
+        private static readonly string[] BatteryNames = { "Empty", "Low", "Medium", "Full" };
+
+        // True while the window must stay hidden at startup: the program was started with
+        // /minimized, or the "Start in background" option is enabled. The program then runs
+        // from the system tray without ever showing its window.
+        private bool startHidden = false;
+
+        // The startup logic (configuration + receiver connection) normally runs when the window
+        // is shown for the first time (Load event). When starting hidden it runs without it.
+        private bool startupDone = false;
+
+        public Window_Main(bool startMinimized) : this()
+        {
+            if (startMinimized)
+                startHidden = true;
+        }
 
         public Window_Main()
         {
@@ -28,9 +63,9 @@ namespace Xbox360WirelessChatpad
                 xboxControllers[2] = new Controller(this);
                 xboxControllers[3] = new Controller(this);
             }
-            catch (VjoyNotEnabledException)
+            catch (ViGEmNotAvailableException)
             {
-                MessageBox.Show("Xbox 360 Wireless Chatpad could not be loaded.\n\nThe vJoy driver is not enabled or it is not installed. You can enable vJoy using the \"Configure vJoy\" tool or go to https://github.com/KytechN24/xbox360wirelesschatpad for more information on how to install and configure vJoy for this application.",
+                MessageBox.Show("Xbox 360 Wireless Chatpad could not be loaded.\n\nThe ViGEmBus driver is not installed or is not running. Install ViGEmBus (virtual Xbox 360 gamepad driver) and start the application again.",
                     "Xbox 360 Wireless Chatpad Error",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
@@ -39,10 +74,340 @@ namespace Xbox360WirelessChatpad
 
             // Initialize the Form Components
             InitializeComponent();
+
+            // Add the options to the System Tray menu
+            InitializeNotificationMenu();
+
+            // Start hidden if the user enabled "Start in background"
+            startHidden = Properties.Settings.Default.startInBackground;
+        }
+
+        private void InitializeNotificationMenu()
+        {
+            ToolStripMenuItem backgroundItem = new ToolStripMenuItem("Start in background");
+            backgroundItem.CheckOnClick = true;
+            backgroundItem.Checked = Properties.Settings.Default.startInBackground;
+            backgroundItem.CheckedChanged += delegate
+            {
+                Properties.Settings.Default.startInBackground = backgroundItem.Checked;
+                Properties.Settings.Default.Save();
+            };
+
+            ToolStripMenuItem notifyItem = new ToolStripMenuItem("Connection notifications");
+            notifyItem.CheckOnClick = true;
+            notifyItem.Checked = Properties.Settings.Default.showNotifications;
+
+            ToolStripMenuItem modeItem = new ToolStripMenuItem("PC / Game mode notifications");
+            modeItem.CheckOnClick = true;
+            modeItem.Checked = Properties.Settings.Default.showModeNotifications;
+
+            ToolStripMenuItem soundItem = new ToolStripMenuItem("Notification sound");
+            soundItem.CheckOnClick = true;
+            soundItem.Checked = Properties.Settings.Default.notificationSound;
+            soundItem.Enabled = notifyItem.Checked || modeItem.Checked;
+
+            ToolStripMenuItem testItem = new ToolStripMenuItem("Test notification");
+            ToolStripMenuItem testModeItem = new ToolStripMenuItem("Test mode notification");
+
+            notifyItem.CheckedChanged += delegate
+            {
+                Properties.Settings.Default.showNotifications = notifyItem.Checked;
+                soundItem.Enabled = notifyItem.Checked || modeItem.Checked;
+                Properties.Settings.Default.Save();
+            };
+
+            modeItem.CheckedChanged += delegate
+            {
+                Properties.Settings.Default.showModeNotifications = modeItem.Checked;
+                soundItem.Enabled = notifyItem.Checked || modeItem.Checked;
+                Properties.Settings.Default.Save();
+            };
+
+            soundItem.CheckedChanged += delegate
+            {
+                Properties.Settings.Default.notificationSound = soundItem.Checked;
+                Properties.Settings.Default.Save();
+            };
+
+            testItem.Click += delegate
+            {
+                // Preview, regardless of the "Connection notifications" option
+                ConnectionPopup.ShowNotification(1, true, Properties.Settings.Default.notificationSound, 3);
+            };
+
+            // Each click alternates between the "PC mode" and the "Game mode" preview
+            bool nextTestIsPcMode = true;
+            testModeItem.Click += delegate
+            {
+                ConnectionPopup.ShowModeNotification(1, nextTestIsPcMode, Properties.Settings.Default.notificationSound, 2);
+                nextTestIsPcMode = !nextTestIsPcMode;
+            };
+
+            trayIconMenu.Items.Insert(0, backgroundItem);
+            trayIconMenu.Items.Insert(1, notifyItem);
+            trayIconMenu.Items.Insert(2, modeItem);
+            trayIconMenu.Items.Insert(3, soundItem);
+            trayIconMenu.Items.Insert(4, testItem);
+            trayIconMenu.Items.Insert(5, testModeItem);
+            trayIconMenu.Items.Insert(6, new ToolStripSeparator());
+        }
+
+        public bool IsGuideMenuOpen
+        {
+            get { return guideMenuOpenFlag; }
+        }
+
+        public void ToggleGuideMenu(int sourceController)
+        {
+            if (InvokeRequired)
+            {
+                BeginInvoke(new Action<int>(ToggleGuideMenu), sourceController);
+                return;
+            }
+            if (guideMenuOpenFlag)
+            {
+                guideMenuOpenFlag = false;
+                if (guideMenu != null && !guideMenu.IsDisposed) guideMenu.BeginClose(true);
+                guideMenuController = 0;
+                return;
+            }
+            bool[] states = new bool[4];
+            int[] levels = new int[4];
+            for (int i = 0; i < 4; i++)
+            {
+                states[i] = controllerConnectedState[i + 1];
+                levels[i] = controllerBattery[i + 1];
+            }
+            guideMenuController = sourceController;
+            guideMenu = new GuideMenuForm(sourceController, states, levels);
+            guideMenuOpenFlag = true;
+            GuideMenuForm created = guideMenu;
+            created.ItemSelected += OnGuideMenuAction;
+            // The tester reads the chatpad and the key legends of the controller that opened the menu
+            int ctrlIndex = sourceController - 1;
+            if (ctrlIndex >= 0 && ctrlIndex < xboxControllers.Length)
+            {
+                created.ChatpadProvider = delegate { return xboxControllers[ctrlIndex].GetChatpadSnapshot(); };
+                created.LegendProvider = delegate (int code, int layer) { return xboxControllers[ctrlIndex].GetChatpadLegend(code, layer); };
+                // The vibration test drives the motors of the controller that opened the menu
+                created.RumbleSender = delegate (byte large, byte small) { xboxControllers[ctrlIndex].TestRumble(large, small); };
+            }
+            // Se libera el control del mando en cuanto empieza la animación de cierre
+            created.MenuClosed += delegate
+            {
+                if (guideMenu == created) { guideMenuOpenFlag = false; guideMenuController = 0; }
+            };
+            // El menú anterior puede terminar de cerrarse cuando ya hay uno nuevo: no tocar el nuevo
+            created.FormClosed += delegate
+            {
+                if (guideMenu == created) { guideMenuOpenFlag = false; guideMenu = null; guideMenuController = 0; }
+            };
+            created.Show();
+            created.Activate();
+        }
+
+        internal void HandleGuideMenuInput(int sourceController, PadSnapshot pad)
+        {
+            if (InvokeRequired)
+            {
+                BeginInvoke(new Action<int, PadSnapshot>(HandleGuideMenuInput), sourceController, pad);
+                return;
+            }
+            if (!guideMenuOpenFlag || guideMenu == null || guideMenu.IsDisposed) return;
+            // The controller that opened the Guide menu owns navigation until it closes.
+            if (sourceController != guideMenuController && !pad.Guide) return;
+            guideMenu.HandlePadInput(pad);
+        }
+
+        private void RefreshGuideMenu()
+        {
+            if (!guideMenuOpenFlag || guideMenu == null || guideMenu.IsDisposed) return;
+            bool[] states = new bool[4];
+            int[] levels = new int[4];
+            for (int i = 0; i < 4; i++)
+            {
+                states[i] = controllerConnectedState[i + 1];
+                levels[i] = controllerBattery[i + 1];
+            }
+            guideMenu.UpdateControllers(states, levels);
+        }
+
+        private void OnGuideMenuAction(GuideAction action)
+        {
+            try
+            {
+                switch (action)
+                {
+                    case GuideAction.PowerOffController: // turn off the controller that opened the menu
+                        if (guideMenuController >= 1 && guideMenuController <= 4)
+                            xboxControllers[guideMenuController - 1].killController();
+                        break;
+                    case GuideAction.DisableController: // close the application completely
+                        Application.Exit();
+                        return;
+                    case GuideAction.Shutdown:
+                        Process.Start(new ProcessStartInfo("shutdown.exe", "/s /t 0") { UseShellExecute = false });
+                        break;
+                    case GuideAction.Restart:
+                        Process.Start(new ProcessStartInfo("shutdown.exe", "/r /t 0") { UseShellExecute = false });
+                        break;
+                    case GuideAction.Sleep:
+                        Application.SetSuspendState(PowerState.Suspend, true, true);
+                        break;
+                    case GuideAction.Lock:
+                        LockWorkStation();
+                        break;
+                    case GuideAction.OpenProgram:        // Controller > Settings
+                    case GuideAction.ControllerSettings: // Settings > Controller settings
+                        if (guideMenu != null && !guideMenu.IsDisposed) guideMenu.BeginClose(false);
+                        Show();
+                        WindowState = FormWindowState.Normal;
+                        Activate();
+                        BringToFront();
+                        return;
+                    default:
+                        return;
+                }
+                if (guideMenu != null && !guideMenu.IsDisposed) guideMenu.BeginClose(false);
+            }
+            catch (Exception ex)
+            {
+                logMessage("Guide menu action failed: " + ex.Message);
+            }
+        }
+
+        // Receives the battery level of a controller (called when the controller reports it)
+        public void batteryUpdate(int ctrl, int level, byte raw)
+        {
+            if (ctrl < 1 || ctrl > 4 || level < 0 || level > 3)
+                return;
+
+            controllerBattery[ctrl] = level;
+
+            // The raw value is shown in hexadecimal and binary to help check the interpretation
+            string bits = Convert.ToString(raw, 2).PadLeft(8, '0');
+            logMessage("Controller " + ctrl + " battery: " + BatteryNames[level] +
+                " (raw 0x" + raw.ToString("X2") + " = " + bits + ")");
+            AppendBatteryLog(ctrl, raw, level);
+            UpdateTrayText();
+
+            // If a notification of this controller is on screen, show the battery in it
+            ConnectionPopup.UpdateBattery(ctrl, level);
+            RefreshGuideMenu();
+        }
+
+        // Keeps a record of every battery value in battery-log.csv (next to the program),
+        // to compare the raw values with what Windows shows for the same controller
+        private void AppendBatteryLog(int ctrl, byte raw, int level)
+        {
+            try
+            {
+                string file = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "battery-log.csv");
+                bool isNew = !System.IO.File.Exists(file);
+
+                string line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "," + ctrl + ",0x" +
+                    raw.ToString("X2") + "," + Convert.ToString(raw, 2).PadLeft(8, '0') + "," + BatteryNames[level];
+
+                System.IO.File.AppendAllText(file,
+                    (isNew ? "time,controller,raw_hex,raw_binary,level_shown\r\n" : "") + line + "\r\n");
+            }
+            catch (Exception)
+            {
+                // The record is only a help: never let it break anything
+            }
+        }
+
+        // Shows the battery of each connected controller in the System Tray icon tooltip
+        private void UpdateTrayText()
+        {
+            System.Text.StringBuilder text = new System.Text.StringBuilder("Xbox 360 Chatpad");
+            bool any = false;
+
+            for (int i = 1; i <= 4; i++)
+            {
+                if (controllerBattery[i] < 0)
+                    continue;
+
+                text.Append(any ? ", " : ": ");
+                text.Append("C" + i + " " + BatteryNames[controllerBattery[i]]);
+                any = true;
+            }
+
+            string value = text.ToString();
+            if (value.Length > 63)
+                value = value.Substring(0, 63);
+
+            try
+            {
+                trayIcon.Text = value;
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        // Shows the animated notification when a controller switches between PC mode
+        // (mouse mode on) and Game mode (mouse mode off)
+        public void modeChangeNotification(int ctrl, bool pcMode)
+        {
+            if (ctrl < 1 || ctrl > 4)
+                return;
+
+            if (!Properties.Settings.Default.showModeNotifications)
+                return;
+
+            try
+            {
+                ConnectionPopup.ShowModeNotification(ctrl, pcMode, Properties.Settings.Default.notificationSound, controllerBattery[ctrl]);
+            }
+            catch (Exception)
+            {
+                // The notification is cosmetic: never let it break the mode change
+            }
+        }
+
+        // Shows the animated notification when a controller connects or disconnects
+        private void ShowConnectionNotification(int ctrl, bool connected)
+        {
+            if (ctrl < 1 || ctrl > 4)
+                return;
+
+            // Ignore repeated reports of the same state
+            bool changed = (controllerConnectedState[ctrl] != connected);
+            controllerConnectedState[ctrl] = connected;
+
+            // A disconnected controller has no battery information
+            if (!connected && controllerBattery[ctrl] != -1)
+            {
+                controllerBattery[ctrl] = -1;
+                UpdateTrayText();
+            }
+
+            if (!changed || !Properties.Settings.Default.showNotifications)
+                return;
+
+            try
+            {
+                ConnectionPopup.ShowNotification(ctrl, connected, Properties.Settings.Default.notificationSound, controllerBattery[ctrl]);
+            }
+            catch (Exception)
+            {
+                // The notification is cosmetic: never let it break the connection
+            }
         }
 
         private void Window_Main_Load(object sender, EventArgs e)
         {
+            InitializeApplication();
+        }
+
+        private void InitializeApplication()
+        {
+            // Runs only once: from the Load event, or from the hidden start, whichever comes first
+            if (startupDone)
+                return;
+            startupDone = true;
+
             // Load the Configuration Settings
             Properties.Settings.Default.Reload();
 
@@ -199,7 +564,7 @@ namespace Xbox360WirelessChatpad
             ctrl4LeftDeadzone.Value = Properties.Settings.Default.ctrl4DeadzoneL;
             ctrl4RightDeadzone.Value = Properties.Settings.Default.ctrl4DeadzoneR;
 
-            // Register each Controller to a vJoy Joystick
+            // Register each Controller to its slot (virtual Xbox 360 pad is created on connect)
             xboxControllers[0].registerJoystick(1);
             xboxControllers[1].registerJoystick(2);
             xboxControllers[2].registerJoystick(3);
@@ -208,6 +573,25 @@ namespace Xbox360WirelessChatpad
             // Instantiate and Connect to the Receiver
             xboxReceiver = new Receiver(xboxControllers, this);
             xboxReceiver.connectReceiver();
+        }
+
+        protected override void SetVisibleCore(bool value)
+        {
+            if (startHidden && value)
+            {
+                // Starting in the background: the first request to show the window is ignored,
+                // so the window never appears. The program works from the system tray.
+                startHidden = false;
+
+                if (!IsHandleCreated)
+                    CreateHandle();
+
+                InitializeApplication();
+                base.SetVisibleCore(false);
+                return;
+            }
+
+            base.SetVisibleCore(value);
         }
 
         private void Window_Main_Resize(object sender, EventArgs e)
@@ -221,6 +605,9 @@ namespace Xbox360WirelessChatpad
         {
             try
             {
+                // Close the connection notification if it is still visible
+                ConnectionPopup.CloseCurrent();
+
                 // Cleanup the Wireless Receiver
                 xboxReceiver.killReceiver();
 
@@ -239,6 +626,7 @@ namespace Xbox360WirelessChatpad
             // Moves the window to the Taskbar when clicking the System Tray icon
             Show();
             WindowState = FormWindowState.Normal;
+            Activate();
         }
 
         private void exitMenuItem_Click(object sender, EventArgs e)
@@ -419,6 +807,9 @@ namespace Xbox360WirelessChatpad
 
         public void controllerConnected(int ctrl)
         {
+            ShowConnectionNotification(ctrl, true);
+            RefreshGuideMenu();
+
             switch (ctrl)
             {
                 case 1:
@@ -440,6 +831,10 @@ namespace Xbox360WirelessChatpad
 
         public void controllerDisconnected(int ctrl)
         {
+            ShowConnectionNotification(ctrl, false);
+            controllerBattery[ctrl] = -1;
+            RefreshGuideMenu();
+
             switch (ctrl)
             {
                 case 1:

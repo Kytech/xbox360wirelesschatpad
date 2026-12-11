@@ -1,111 +1,490 @@
-# xbox360wirelesschatpad
-Project moved from code.google.com/p/xbox360wirelesschatpad
+# Xbox 360 Wireless Chatpad — ViGEm, Visual & Assets additions
 
-This application will allow you to use your Xbox 360 Wireless Controllers + Attached Chatpads on a Windows PC cordless through an Xbox 360 Wireless Receiver. Its been tested on Windows XP, Windows 7 64-Bit, and Windows 8 64-bit with decent success.
+Use your Xbox 360 wireless controller and Chatpad on Windows 10/11.
 
-Special Thanks to [Ryan](http://thepocketofresistance.wordpress.com) and [Brandon](http://brandonw.net) who's source code this project is based on. Additional thanks to [SkyAG/ksbarnes](https://github.com/ksbarnes), who first wrote and maintained this codebase prior to the Google Code shutdown.
+This application allows you to use the original Xbox 360 Wireless Chatpad as a keyboard while keeping full Xbox 360 controller functionality for games and emulators.
 
-Disclaimer: As this is free, open-source software I hold no liability for any damages it may cause to you or your equipment. There isn't too much being installed, and I believe everything can be un-done but, use at your own risk. See the Readme.txt inside the archive for more details.
+> [!NOTE]
+> This is a modified version of [Kytech/xbox360wirelesschatpad](https://github.com/Kytech/xbox360wirelesschatpad), based on the work of its original authors and contributors.
 
-## Project Status Update
+## Main Features
 
-**Oct 26 2021** - In a fortunate turn of events, I managed to reconnect with the original author of this project, SkyAG/ksbarnes when he reached out on this repository. He is now added as a collaborator to this repository and will be able to contribute with full access. Please feel free to tag him in any pull requests as well so that we can get to it sooner and/or so that we can benefit from his input as the original author. I have also been in recent contact with Ryan and Brandon, whose code/findings serve as the basis of this program. This has helped give some further information as to where some additional improvements can be made until I can find the time to write this as more of an actual driver component, compared to relying on intermediary libraries like libusb and vjoy. Additionally, this line of contact will likely be helpful when I can get around to this. Ryan was able to share with me some of his findings and code while Brandon may be able to help point me in the right direction when I encounter roadblocks. ksbarnes probably knows this application better than anyone else, so keep an eye out for his comments on issues/PRs. After touching base with ksbarnes/SkyAG, it sounds like I will continue to oversee maintenance of this repository going forward. - Kytech
+- ⌨️ **Chatpad Support:** Use the Chatpad as a regular Windows keyboard.
+- 🎮 **Controller Support:** Play games and use emulators with a virtual Xbox 360 controller (XInput).
+- 🔊 **Rumble Support:** Controller vibration in compatible games.
+- 🔌 **Receiver Compatibility:** Supports official Xbox 360 wireless receivers and original console receivers adapted for PC.
+- 🖱️ **Mouse Mode:** Control the Windows desktop using the controller.
+- ⚡ **Smooth Mouse Movement:** Improved cursor movement and scrolling.
+- ⌨️ **Keyboard Shortcuts:** Use controller buttons for Ctrl, Alt, Tab, Enter and other common commands.
+- 🔁 **Auto-Repeat:** Automatically repeats supported keys while holding them.
+- ⚙️ **Custom Settings:** Configure keyboard layout, analog deadzones and trigger behavior.
+- 📋 **Guide Menu:** Hold the Guide button for 1 second to open an Xbox 360–style menu with categories, a controller/Chatpad tester, power options, language selection, animation, sounds and vibration feedback.
+- 🔋 **Battery Indicator:** Battery level of each controller in the connection notifications, the Guide menu and the system tray tooltip.
+- 🌙 **Background Start:** Run the program minimized in the system tray, without showing the window.
+- 🔔 **Notifications:** Animated connection / disconnection and PC mode / Game mode notifications, with sounds.
+- 🎨 **Customizable:** Replace the built-in sounds and the Guide button image with your own files.
 
-Presently, there are many random bugs that are very hard to track down due to the current implementation of the app as of now. I am beginning a large rewrite of the application which will change its underlying architecture and simplify the number of pieces involved in making this thing work. This should eliminate many of the functional limitations as well as reduce the likelihood of difficult or obscure bugs. These rewrites are targeted for version 1.0 of the program. The version 1.0 roadmap can be viewed [here](https://github.com/Kytech/xbox360wirelesschatpad/projects/1#card-57891164)
+---
 
-A few important points concerning my roadmap for this project once I can get to it:
-* As version 1.0 will be a major rewrite, I anticipate that certain features will not be fully ported over on the initial release. If I feel that these features are still useful or relevant, I will reintroduce them in a future version.
-  - Those who wish to use any features that are not ported at the time version 1.0 is released are welcome to use an older version pre-1.0
-* I will not be officially supporting Windows XP or Vista in v1.0. I do not plan to change the version of the .NET framework away from v4 at the time, nor do I expect that I will make changes that will break XP/Vista support. However, if an issue occurs when using the application on one of these OSes that requires a bugfix, I will not spend the time to implement it. These OSes are not supported by Microsoft, so I do not feel a need to go out of my way to support them when I cannot test the application against these platforms.
-  - If someone feels inclined enough to submit a PR for a fix of such an issue, so long as it does not affect the application on recent Windows versions, I will accept such Pull Requests.
+## Table of Contents
 
-Please note that this is a side project for me that I work on during my leisure, so development progress will likely be sporatic between my other demands. I am still happy to try and help troubleshoot issues with the current version, though please be aware that many issues which are reported are often very difficult for me to replicate, so the more detail in your issues, the better.
+1. [Requirements](#1-requirements)
+2. [Installation](#2-installation)
+3. [Everyday Use](#3-everyday-use)
+4. [Controller Commands](#4-controller-commands)
+5. [Keyboard Shortcuts](#5-keyboard-shortcuts)
+6. [Chatpad Special Keys](#6-chatpad-special-keys)
+7. [Auto-Repeat](#7-auto-repeat)
+8. [Controller Settings](#8-controller-settings)
+9. [Customizing Sounds and Images](#9-customizing-sounds-and-images)
+10. [Using Other Programs and Compatibility](#10-using-other-programs-and-compatibility)
+11. [Troubleshooting](#11-troubleshooting)
+12. [Restore the Original Receiver Driver](#12-restore-the-original-receiver-driver)
+13. [Credits and License](#13-credits-and-license)
 
-## Recent Changes
+---
 
-  * Improved error handling.
-  * Fixed issue with controller connection and multiple navigation shortcuts executing.
-  * Updated with closer Xbox button mappings. Hopefully this help until custom button mapings can be implemented (soon-ish)
-  * Added Mouse Mode to be remembered as a setting over multiple launches.
-  * Added LED indicators for Mouse Mode. Green LED when Mouse Mode turns On, Red LED when Mouse Mode turns Off.
-  * Reversed direction of Log messages in the textbox.
-  * Fixed an issue where Ctrl1 Trigger As Button was not being remembered properly.
-  * New Feature: Special Command - Disable Controller by holding down Left Trigger + Right Trigger + Back for more than 5 seconds.
-  * New Feature: Special Command - Toggle Mouse Mode by holding down Left Bumper + Right Bumper + Back for more than 3 seconds. See below for further details.
-  * Added Multiple Controller Support. This is preliminary and is VERY difficult for me to test properly with the lack of controllers. I make no guarantees that it will work flawlessly but please open an issue if you're having problems. For multiple controllers to work you must have multiple vJoy devices configured using the vJoyConf utility like described below. There is a counter on the bottom right of the utility you can increment to specify additional devices.
-  * Changed FFXIV Compatibility mode to Trigger As Button mode. The biggest difference the compatibility mode did was make the left and right triggers react as normal buttons instead of a full ranged axis. This was necessary for FFXIV to properly address them. Note that the non-FFXIV button mapping no longer exist as an option without compiling the source individually. I'm looking into making the customization more flexible (there has been much outcry over it) but it will take some time.
-  * Massive reorganization and cleanup of the code and repository as a whole.
-  * Attempted having the application create the vJoy configuration, skipping a full install step. However this will take a bit more time.
+## 1. Requirements
 
-## Known Functional Limitations
+| Component | Description |
+|---|---|
+| Windows 10 / 11 | Required operating system |
+| Xbox 360 Wireless Receiver | Official receiver or console receiver adapted for PC |
+| Xbox 360 Wireless Controller | Required |
+| Xbox 360 Wireless Chatpad | Optional, for keyboard functionality |
+| ViGEmBus | Creates the virtual Xbox 360 controller |
+| Zadig | Configures the receiver driver |
 
--The native XInput driver is replaced with a non XInput driver. This may cause issues when using the controller in newer games that are expecting XInput functionality. **It is planned to add a feature that allows for the switching between the chatpad driver and native XInput driver to work around this issue.** Another workaround is to use the [x360ce](http://www.x360ce.com/) program which allows a non-XInput device to emulate an XInput device.
+---
 
--Headset not supported. The scope of this application is not to create a driver but drive existing drivers (vJoy). To implement this I would need to find a virtual audio driver or create my own, and it may not work great due to latency issues anyway. Also, because this is windows, there are many ways to attach a headset/microphone other than through the Xbox 360 Controller. In short, I don't see a huge need for this functionality, but feel free to post an issue if you'd really like to see it added. With enough support, I may try to explore it.
+## 2. Installation
 
--Force Feedback not supported. This can be done now since vJoy supports force feedback using the latest version, but I don't know how to send the commands to the controller since the developer who knew how to send these signals has not had any activity on this project since the Google Code Shutdown.
+You only need to complete these steps once.
 
--Not all 3rd party receivers work very well with this project. Microsoft receivers are recommended to be used with this project. Some 3rd party receivers work fine and some don't work at all. Most connection issues are due to the use of a 3rd party receiver or an installation error. If you are using a 3rd party receiver and cannot get the chatpad or controller to connect and you are sure everything is installed correctly, unfortunately there is nothing I can do to fix this. If you are having issues with a 3rd party receiver that is not connection-based, or a connection issue with a Microsoft-branded receiver, post an issue and please specify if you are using a 3rd party receiver.
+### Step 1 — Download
 
-## Installation Directions ##
-There's a unique method of getting this driver to work which requires two other applications to be installed. Follow these installation instructions exactly before submitting any issues.
+1. Go to [Releases](../../releases).
+2. Download the latest ZIP package.
+3. Extract all files into a permanent folder, for example:
 
-_Installing the LibUSB Driver_
-  1. Plug-In and Install the Native Drivers for your XBOX 360 Wireless Receiver.
-  1. Download LibUSB [here](http://sourceforge.net/projects/libusb-win32/files). (v1.2.6)
-  1. Extract the Archive to a Directory.
-  1. Execute the following as an Admin: _Directory_/bin/_Architecture_/install-filter-win.exe
-  1. Select "Install a Device Filter".
-  1. Select the item with Description "Xbox 360 Wireless Receiver for Windows".
-  1. Select "Install" then after the confirmation box select Cancel.
-  1. Execute the following path: _Directory_/bin/inf-wizard.exe
-  1. Select "Next".
-  1. Select the item with Description "Xbox 360 Wireless Receiver for Windows".
-  1. Select "Next" then save the new .inf somewhere.
-  1. Select "Install Now" to install the driver.
-  1. Select OK at the confirmation, the LibUSB driver should now be installed.
+   `C:\Programs\Xbox360Chatpad`
 
-_Installing the vJoy Driver_
-  1. Download vJoy [here](http://sourceforge.net/projects/vjoystick/files/Beta%202). (v2.0.2)
-  1. Install as an Admin with at least the vJoy Configuration Application.
-  1. Run "Configure vJoy" from the newly created Start Menu folder.
-  1. Match the following selection then hit OK:
-    * Basic Axes Selected: X, Y, Z, R/Rz/Rudder
-    * Additional Axes Selected: Rx, Ry
-    * POV Hat Switch: Continuous
-    * POVs: 1
-    * Number of Buttons: 11
-  1. The Configuration utility will disappear, the vJoy Driver should now be installed.
-  1. Note: For multiple controller support you can specify additional configurations with this utility. Use the counter in the bottom right of the program to change between 1, 2, 3, and 4 controllers.
+Keep all files together. Do not move the executable separately.
 
-_Running the Xbox 360 Wireless Chatpad Application_
-  1. Download the latest version of the application [here](https://github.com/KytechN24/xbox360wirelesschatpad/releases).
-  1. Extract all of the files in the archive to a single directory.
-  1. Execute "Xbox 360 Wireless Chatpad.exe"
-  1. Follow in instruction in the application to connect your controller.
+### Step 2 — Install ViGEmBus
 
-Note: The first time you connect a controller, you should Calibrate it using the Windows Game Controllers utility in the Control Panel (Windows XP). The following describes different Axes during calibration (Xbox Stick: Windows Name)
-  * Left Stick: Primary Axis
-  * Left Trigger: Z Axis
-  * Right Trigger: Z Rotation
-  * Right Stick X: X Rotation
-  * Right Stick Y: Y Rotation
+1. Download the installer from [ViGEmBus Releases](https://github.com/ViGEm/ViGEmBus/releases).
+2. Run `ViGEmBus_Setup_...exe`.
+3. Follow the installation instructions.
+4. Restart Windows if requested.
 
-Having trouble getting things set up? Head on over to the GitHub issues. Try searching through the issues to see if someone has had a similar problem (don't forget to also search closed issues). If you don't see an answer there, open a new issue and someone will help.
+### Step 3 — Configure the Wireless Receiver
 
-## Final Fantasy XIV Users ##
-In order to use the Final Fantasy XIV compatibility mode, the vJoystick should be configured with the following settings instead of above:
-  * Basic Axes Selected: X, Y, Z, R/Rz/Rudder
-  * POV Hat Switch: Continuous
-  * POVs: 1
-  * Number of Buttons: 13
-It is fine if you've already configured above, just re-run the utility and use these settings. Afterwards, launch the program like normal but before selection the Connect Controller button, check the Final Fantasy XIV box. After connecting, calibrate like normal in Windows, then you "should" be good to go in Final Fantasy XIV. In-game, you'll definitely want to check the controller calibration options to validate the settings are working properly.
+1. Connect the wireless receiver.
+2. Download and open [Zadig](https://zadig.akeo.ie/) as Administrator.
+3. Open **Options → List All Devices**.
+4. Select your Xbox 360 Wireless Receiver.
+5. Verify its USB ID:
+   - `045E:02A9`
+   - `045E:0719`
+6. Select **libusb-win32** as the driver.
+7. Click **Replace Driver**.
 
-## Special Commands ##
-Mouse Mode will allow you to move the mouse cursor, perform both left and right clicks, and scroll a window vertically. To enable Mouse Mode simply hold down the following button combination for 3 seconds:
-  * Left Bumper + Right Bumper + Back
-Once in Mouse Mode use the left stick to move the mouse cursor. Holding down the Left Trigger will scale how fast the cursor moves. Use the A Button for Left Click and B Button for Right Click. Use the Right Joystick Y Axis to scroll a window vertically, similar to a mouse wheel.
+> [!CAUTION]
+> Select only the Xbox 360 Wireless Receiver. Installing the wrong driver may affect other devices.
+>
+> Do not select WinUSB or libusbK.
+>
+> If the receiver already uses `libusb0`, do not replace the driver again.
 
-To shut down a controller while leaving the application running hold down the following button combination for 5 seconds:
-  * Left Trigger + Right Trigger + Back
-To reconnect the controller, simply press the Guide button like normal.
+### Step 4 — Connect Your Controller
+
+1. Open `Xbox 360 Wireless Chatpad.exe`.
+2. Check that the log displays:
+
+   `Xbox 360 Wireless Receiver Connected`
+
+3. Hold the Xbox Guide button until you see:
+
+   `Controller 1 Connected`
+
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/9c11def1-0074-4083-a7e9-fcd6ca67b74f" alt="Controller 1 connected notification" width="360">
+</p>
+
+4. Test the Chatpad using the **Test Chatpad Here** box.
+
+
+**Installation complete!** You can now use your controller and Chatpad.
+
+---
+
+## 3. Everyday Use
+
+After installation, simply:
+
+1. Connect the wireless receiver.
+2. Open the application.
+3. Press the Guide button to connect your controller.
+4. Start playing or using the Chatpad.
+
+**Keep the application running while using the controller.**
+
+When minimized, the application moves to the Windows system tray, next to the clock. Right-click its icon to close it completely.
+
+
+
+### Controller Modes
+
+| Mode | Function |
+|---|---|
+| Game Mode | Controller works as a standard Xbox 360 controller in games and emulators. |
+| Mouse Mode | Controller controls the Windows desktop instead of sending gameplay input. |
+| Chatpad | Works as a keyboard in both modes. |
+
+Every time the mode changes, a [notification](#notifications-and-battery) tells you which mode is now active.
+
+The Guide button behaves differently depending on how long you press it:
+
+| Press | Action |
+|---|---|
+| Short tap | Open Xbox Game Bar (if configured)|
+| Hold for 1 second | Opens the Guide menu (the controller vibrates briefly) |
+
+### Guide Menu
+
+Hold the **Guide** button for 1 second. The screen dims, the panel opens with an Xbox 360–style animation and the controller gives a short vibration. While the menu is open, nothing is sent to games or to the desktop — this includes the Chatpad keys.
+
+| Control | Action |
+|---|---|
+| D-Pad ↑ / ↓ | Move between options |
+| D-Pad ← / → or LB / RB | Change category (shown on the side tabs) |
+| A | Select |
+| B or Guide | Close the menu |
+
+<table align="center">
+  <tr>
+    <td align="center" width="33%"><img src="https://github.com/user-attachments/assets/62930c26-92ee-4d94-b508-93d34e0eb100" alt="Guide menu - Controller category" width="280"><br><sub><b>Controller</b></sub></td>
+    <td align="center" width="33%"><img src="https://github.com/user-attachments/assets/bf91fccb-c863-480f-a3a5-02da95240cfe" alt="Guide menu - System category" width="280"><br><sub><b>System</b></sub></td>
+    <td align="center" width="33%"><img src="https://github.com/user-attachments/assets/4727d5ce-e580-45a8-8117-949491d9bfac" alt="Guide menu - Settings category" width="280"><br><sub><b>Settings</b></sub></td>
+  </tr>
+</table>
+
+**Categories and options**
+
+| Category | Options |
+|---|---|
+| Controller | Controller tester · Turn off controller · Disable controller (closes the program) · Settings (opens the program window) |
+| System | Shut down · Restart · Sleep · Lock |
+| Settings | Language (Spanish / English) · Controller settings (opens the program window) |
+
+**Controller tester**
+
+Shows the original Xbox 360 controller (top) and the Xbox 360 Chatpad seen from the front (bottom), and lights up everything you press: buttons, D-Pad, stick clicks, stick movement and how far each trigger is pressed. If a Chatpad is attached, its keys light up too, and pressing Green, Orange or Shift changes the key legends to the characters assigned to them (following the keyboard layout selected for that controller). If no Chatpad has been detected, it is drawn faded.
+
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/51e71e8c-e37b-4be0-8b52-fd2654ba4e15" alt="Controller tester with Xbox 360 controller and Chatpad" width="520">
+</p>
+
+Because B is one of the buttons you can test, **hold B for 1 second** to go back to the menu.
+
+**Language**
+
+Select **Language** and press A to switch between Spanish and English. The choice is saved and applies to the menu and to the connection and mode notifications.
+
+The top-right corner shows the clock and the four controller slots (P1–P4): a connected controller shows its battery level and a free slot shows the Xbox logo.
+
+The menu uses its own sounds (open, close, change option, select, back), embedded in the executable.
+
+### Starting in the Background
+
+Start the program with the `/minimized` argument, or enable **Start in background** in the tray menu. The window is not shown at startup and the program runs from the system tray.
+
+### Notifications and Battery
+
+- An animated notification appears when a controller connects or disconnects (with the player's ring quadrant, a title and a status line) and when the controller switches between PC mode and Game mode.
+
+<table align="center">
+  <tr>
+    <td align="center" width="50%"><img src="https://github.com/user-attachments/assets/6f6408a0-cb46-4fad-863c-29b1b0288e84" alt="PC mode notification" width="340"><br><sub><b>PC mode</b> (Mouse Mode on)</sub></td>
+    <td align="center" width="50%"><img src="https://github.com/user-attachments/assets/6a8572cf-4335-4b98-9b21-3dfb9d5b3216" alt="Game mode notification" width="340"><br><sub><b>Game mode</b> (Mouse Mode off)</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="https://github.com/user-attachments/assets/107876a9-389b-4dae-81dc-f85f57f0b8e0" alt="Controller 1 connected notification" width="340"><br><sub><b>Controller 1</b> connected</sub></td>
+    <td align="center" width="50%"><img src="https://github.com/user-attachments/assets/d2410963-1ac9-481b-9269-82a759d9b4e1" alt="Controller 2 connected notification" width="340"><br><sub><b>Controller 2</b> connected</sub></td>
+  </tr>
+  <tr>
+     <td align="center" width="50%"><img src="https://github.com/user-attachments/assets/16b9e0e8-843c-42d7-8f34-42e19de3118d" alt="Controller 1 dissconected notification" width="340"><br><sub><b>Controller 1</b> dissconected</sub></td>
+  </tr>
+</table>
+
+- The controller battery level is shown in the notifications, in the Guide menu (slots P1–P4) and in the tray icon tooltip.
+- In the tray menu you can enable or disable connection notifications, PC / Game mode notifications and sound. It also has test items for both types of notification.
+- Every battery value is written to `battery-log.csv` next to the program, for calibration.
+
+> [!NOTE]
+> The battery level sensor still needs calibration (work in progress), so the displayed level may not always match the real charge.
+
+---
+
+## 4. Controller Commands
+
+The following commands are available in Mouse Mode.
+
+### Mouse and Navigation
+
+| Button | Function |
+|---|---|
+| Left Stick | Move mouse cursor |
+| Right Stick ↑ / ↓ | Scroll up / down |
+| LT (Hold) | Increase cursor and scrolling speed |
+| A / LS Click | Left mouse click |
+| B | Right mouse click |
+| D-Pad | Arrow keys |
+| RS Click | Tab |
+
+### Keyboard and Windows Shortcuts
+
+| Button | Function |
+|---|---|
+| X | Backspace (Auto-Repeat) |
+| Y | Escape |
+| Start | Enter |
+| LB (Hold) | Ctrl |
+| RB (Hold) | Alt |
+| RT | Alt + Tab |
+| Guide (tap) | Xbox Game Bar |
+
+### Special Controller Commands
+
+| Combination | Action | Hold Time |
+|---|---|---|
+| Guide | Connect controller | Until connected |
+| Guide (hold) | Open the Guide menu | 1 second |
+| Back + Start | Toggle Mouse (PC) / Game Mode | 1.5 seconds |
+| LT + RT + Back | Power off controller | 3 seconds |
+
+**Mouse Mode indicators:**
+- Green flashing: Mouse Mode enabled.
+- Orange flashing: Mouse Mode disabled.
+- Short vibration and a "PC mode" / "Game mode" notification whenever the mode changes.
+- Start sends Enter when released, but not when it was part of the Back + Start combo.
+
+---
+
+## 5. Keyboard Shortcuts
+
+LB and RB can act as keyboard modifier keys while Mouse Mode is active.
+
+### LB — Ctrl (Hold)
+
+| Combination | Action |
+|---|---|
+| LB + C | Copy |
+| LB + V | Paste |
+| LB + X | Cut |
+| LB + Z | Undo |
+| LB + Y | Redo |
+| LB + A | Select All |
+| LB + S | Save |
+| LB + P | Print |
+| LB + F | Find |
+| LB + T | New Tab |
+| LB + W | Close Tab |
+| LB + Shift + T | Reopen Closed Tab |
+
+### RB — Alt (Hold)
+
+| Combination | Action |
+|---|---|
+| RB + Tab | Switch between windows |
+| RB + Orange + 4 | Close Window (Alt + F4) |
+| RB + Space | Open Window Menu (Alt + Space) |
+| RB + Arrow Keys | Navigate menus |
+| RB + Enter | Alt + Enter |
+
+---
+
+## 6. Chatpad Special Keys
+
+The Green and Orange modifier keys provide additional functions on the numeric row.
+
+### 🟢 Green Modifier
+
+| Combination | Function |
+|---|---|
+| Green + 1 | F1 |
+| Green + 2 | F2 |
+| Green + 3 | F3 |
+| Green + 4 | F4 |
+| Green + 5 | F5 |
+| Green + 6 | F6 |
+| Green + 7 | F7 |
+| Green + 8 | F8 |
+| Green + 9 | F9 |
+| Green + 0 | F10 |
+
+### 🟠 Orange Modifier
+
+| Combination | Function |
+|---|---|
+| Orange + 1 | Insert |
+| Orange + 2 | Home |
+| Orange + 3 | Page Up |
+| Orange + 4 | Delete |
+| Orange + 5 | End |
+| Orange + 6 | Page Down |
+| Orange + 7 | Print Screen |
+| Orange + 8 | Pause / Break |
+| Orange + 9 | F11 |
+| Orange + 0 | F12 |
+
+### Other Chatpad Commands
+
+| Combination | Function |
+|---|---|
+| Shift + Letter | Capital letters |
+| Orange + Shift | Toggle Caps Lock |
+| Green / Orange + Letter | Additional symbols and accented characters |
+| Orange + N | ñ (QWERTY layout) |
+| Orange + Green | Alt + Tab |
+| Messenger | Open Windows Start Menu |
+
+The Chatpad LEDs indicate the status of Green, Orange, Messenger and Caps Lock.
+
+---
+
+## 7. Auto-Repeat
+
+The following keys automatically repeat while held:
+
+| Input | Repeated Function |
+|---|---|
+| Chatpad Space | Space |
+| Chatpad Backspace | Backspace |
+| Chatpad Left / Right | Arrow keys |
+| D-Pad | Directional arrow keys |
+| Controller X | Backspace / Delete command |
+
+Useful for continuous navigation and text editing.
+
+---
+
+## 8. Controller Settings
+
+Settings are saved automatically for future sessions.
+
+| Setting | Description |
+|---|---|
+| Mouse Mode | Enable or disable desktop control. |
+| Triggers as Buttons | Converts triggers into digital buttons. Disable for analog trigger support in games. |
+| Analog Deadzones | Adjust stick deadzones (18% default). Set to 0% if the game handles deadzones itself. |
+| Keyboard Type | Select QWERTY, QWERTZ or AZERTY. |
+
+---
+
+## 9. Customizing Sounds and Images
+
+the archives must stay next to the `.exe`. To change a sound or an image, replace the file with another one that has **exactly the same name** and restart the program. If a file is missing or damaged, the program uses the one embedded in the executable.
+
+| File | Description |
+|---|---|
+| `guide-button.png` | Guide button image shown in the notification (square PNG, with transparency) |
+| `connect.wav` | Sound played when a controller connects |
+| `disconnect.wav` | Sound played when a controller disconnects |
+| `mode.wav` | Alert for the PC mode / Game mode change |
+| `guide_open.wav` | Open the Guide menu |
+| `guide_close.wav` | Close the Guide menu |
+| `guide_select.wav` | Select an option |
+| `guide_change.wav` | Move the selection |
+| `guide_back.wav` | Go back |
+
+> [!IMPORTANT]
+> The `.wav` files must be 16-bit PCM (standard `.wav`).
+
+The sounds and the logo included with the program were created for this project and do not come from any third-party product.
+
+---
+
+## 10. Using Other Programs and Compatibility
+
+The virtual Xbox 360 controller is compatible with other XInput applications, including:
+
+- JoyXoff
+- Game launchers
+- Emulators
+- Other controller-mapping software
+
+> [!IMPORTANT]
+> When using external controller-mapping software, the virtual controller is available to that application in Game Mode. However, built-in desktop shortcuts are disabled. Mouse Mode controls and external mappings cannot be used simultaneously.
+
+### Xbox Game Bar and the central Xbox (Guide) button
+
+- A **short tap** on the Guide button is forwarded to Windows through the virtual Xbox 360 controller, so Xbox Game Bar can open exactly as it does with a normal controller. This also works in mouse mode.
+- **Holding** the Guide button for 1 second opens this program's Guide menu instead, and the tap is not sent.
+- Windows only opens Game Bar if it is configured to do so: turn on **"Open Xbox Game Bar using this button on a controller"** in *Settings > Gaming > Xbox Game Bar*. Without that option the tap reaches Windows, but nothing opens.
+- While the Guide menu is open, nothing is sent to games or to the desktop.
+
+### Other controllers
+
+- This program only handles the **Xbox 360 Wireless Controller / Chatpad** through the Xbox 360 wireless receiver. Other controllers (USB, Bluetooth or other receivers) are not touched and keep using their own drivers.
+- Each connected wireless controller appears to Windows as a **virtual Xbox 360 controller** (XInput, via ViGEmBus), so games, emulators, Game Bar and tools such as JoyXoff treat it like any other Xbox 360 controller.
+- XInput supports a maximum of **four controllers in total**. The virtual controllers of this program share those four slots with any other XInput controller connected to the PC.
+- The Guide button only opens this program's menu for controllers connected through this program. Other controllers keep their normal Guide / Xbox button behavior.
+
+---
+
+## 11. Troubleshooting
+
+| Problem | Solution |
+|---|---|
+| Wireless Receiver Not Found | Check the receiver driver in Zadig. It must use libusb-win32. |
+| ViGEmBus Not Installed | Install ViGEmBus and restart Windows. |
+| Controller Does Not Connect | Check the receiver and hold Guide. |
+| Controller Not Detected in Games | Make sure the application is running and the controller is connected. |
+| Cursor Moves Instead of Controlling Games | Disable Mouse Mode by holding Back + Start for 1.5 seconds. |
+| Triggers Are Not Analog | Disable Triggers as Buttons in settings. |
+| No Rumble | Check the game's or emulator's vibration settings. |
+| Battery Level Looks Wrong | The battery sensor is still being calibrated (work in progress). |
+| Keyboard Shortcuts Do Not Work | Make sure Mouse Mode is enabled and the modifier button is held. |
+
+---
+
+## 12. Restore the Original Receiver Driver
+
+To return the receiver to its normal Windows functionality:
+
+1. Open **Device Manager**.
+2. Find the Xbox 360 Wireless Receiver.
+3. Right-click and select **Uninstall device**.
+4. Select **Delete the driver software for this device**, if available.
+5. Disconnect and reconnect the receiver.
+
+Windows should reinstall its original driver.
+
+> [!NOTE]
+> The controller will work normally again, but the Chatpad will no longer be accessible through this application.
+
+---
+
+## 13. Credits and License
+
+Based on the work of:
+
+- Ryan
+- Brandon
+- SkyAG / ksbarnes
+- Kytech
+
+Libraries and dependencies:
+
+- [ViGEmBus](https://github.com/ViGEm/ViGEmBus) by Nefarius.
+- [LibUsbDotNet](https://github.com/LibUsbDotNet/LibUsbDotNet).
+- [libusb-win32](https://sourceforge.net/projects/libusb-win32/).
+
+See [LICENSE](LICENSE) for licensing information.
+
+Provided **AS IS**, without warranty of any kind. Use at your own risk.
+
+This project is not affiliated with, endorsed by or sponsored by Microsoft or Xbox.
+

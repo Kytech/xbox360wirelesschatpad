@@ -1,0 +1,20 @@
+PERSONALIZAR SONIDOS E IMAGENES
+===============================
+Esta carpeta debe quedar junto al .exe. Para cambiar un sonido o imagen, reemplaza el
+archivo por otro con EXACTAMENTE el mismo nombre y reinicia el programa.
+Si un archivo falta o esta danado, el programa usa el que trae incrustado.
+
+guide-button.png        Imagen del boton Guia en la notificacion (PNG cuadrado, con transparencia)
+connect.wav             Sonido al conectar un mando
+disconnect.wav          Sonido al desconectar un mando
+mode.wav                Aviso de cambio Modo PC / Modo juego
+guide_open.wav          Abrir el menu Guia
+guide_close.wav         Cerrar el menu Guia
+guide_select.wav        Seleccionar una opcion
+guide_change.wav        Mover la seleccion
+guide_back.wav          Volver atras
+controller-template.png Imagen del mando en el tester (si la cambias, ajusta las coordenadas en GuideMenuForm.cs)
+chatpad-template.png    Imagen del chatpad en el tester (idem)
+
+Los .wav deben ser PCM de 16 bits (.wav normal). Los sonidos y el logo incluidos fueron
+creados para este proyecto y no provienen de ningun producto de terceros.
