@@ -659,94 +659,150 @@ namespace Xbox360WirelessChatpad
             SendRumble(largeMotor, smallMotor);
         }
 
-        // The wireless receiver's battery byte is not a plain 0-255 percentage
-        // (xboxdrv captures show notifications such as 00 00 00 13 A2). The readings collected in
-        // battery-log.csv (9 to 12 Dec 2026, Duracell AA batteries, one controller) show that:
-        //  - bits 7..6 follow the charge on the 4-step XInput scale (00 Empty, 01 Low, 10 Medium,
-        //    11 Full). Freshly charged batteries read C2/E2/E3 (11), half used batteries read
-        //    A2/A3/82 (10) and nearly drained batteries read A2 most of the time but dip to
-        //    62/22/02 (01/00) while the controller works.
-        //  - bits 2..1 are always 01 and bit 0 flips between 2 and 3 whatever the charge. The
-        //    previous mapping, based on bits 2..1, showed Low for new batteries.
-        //  - the full packet log (packet-log.csv) shows that in the 00 00 00 13 packets this byte is
-        //    the only one that is not zero, and that the same value also travels in the 13/1B header
-        //    variants of the other packet kinds (00 01 00 13 A2 ..., 00 02 00 1B 62 ...).
-        //  - when the batteries are worn out and the controller blinks its low battery warning,
-        //    the byte keeps dropping to values with bit 7 clear (22/62/02/42), about half of the
-        //    readings and in clusters up to ~12 minutes apart. Charged batteries never did it (0 of
-        //    17 readings in 20 minutes; they read C2/E2/E3). So a reading with bit 7 clear means
-        //    Low for the next 30 minutes (also across reconnections), until a Full reading
-        //    (bits 7..6 = 11) shows the batteries were replaced.
-        //  - without those drops the level is the median of the last readings since the controller
-        //    connected (the highest one until there are enough). Readings less than 1.5 s apart
-        //    count as one, keeping the highest, so bursts while the motors run do not weigh more.
-        private static int BatteryLevelFromRaw(byte raw)
-        {
-            return (raw >> 6) & 0x03;
-        }
+        // ------------------------------------------------------------------------------------
+        // Battery level calibration
+        //
+        // The wireless receiver's battery byte (00 00 00 13 xx and the 13/1B header variants) is not
+        // a plain percentage. Bits 7..5 are a voltage-like scale of 8 steps (0 to 7) and the rest of
+        // the byte is always 0x02 or 0x03. Readings of battery-log.csv / packet-log.csv
+        // (9 to 20 Dec 2026, Duracell AA batteries, one controller) show that:
+        //  - fresh batteries rest at E2/E3 (7) with dips to C2 (6) and sometimes A2 (5);
+        //  - after about five days they rest at A2/A3 (5) with dips to 82 (4), and E2 shows up
+        //    only now and then while the controller is idle (the voltage recovers);
+        //  - worn batteries also rest at A2 (5) but under load they drop to 62/22/02 (3/1/0),
+        //    in nearly half of the readings, many times per minute.
+        // So a single reading says little: the dips are caused by the load (motors, radio), not by
+        // the charge, and the same value (A2) is read with half and with worn batteries. The level
+        // is therefore estimated with two slow averages over the readings (bursts closer than
+        // 1.5 s count as one, keeping the highest value):
+        //  - rest: the average of the readings, never taken below step 4, so load dips do not
+        //          count. >= 6.3 Full, < 5.7 Medium (hysteresis in between), < 4.2 Low.
+        //  - deep: the share of readings at step 3 or lower. >= 18 % means worn batteries (Low,
+        //          or Empty if the plain average is under 1.8); it clears under 8 %.
+        // The averages are kept across reconnections (the controller reconnects every few
+        // seconds) and only start over when new batteries are detected: while the batteries are
+        // marked as worn, five consecutive readings at step 6 or higher.
+        // The constants below are the calibration; change them to tune the readings.
+        // ------------------------------------------------------------------------------------
+        private const int BATTERY_FLOOR = 4;              // lowest step counted for the resting level
+        private const double BATTERY_ALPHA = 0.10;        // weight of each new reading (slow average)
+        private const double BATTERY_FULL_UP = 6.3;       // resting level to go up to Full
+        private const double BATTERY_FULL_DOWN = 5.7;     // resting level to go down from Full
+        private const double BATTERY_LOW_BELOW = 4.2;     // resting level under which it is Low
+        private const double BATTERY_WORN_IN = 0.18;      // share of deep dips that marks worn batteries
+        private const double BATTERY_WORN_OUT = 0.08;     // share under which they are not worn any more
+        private const double BATTERY_EMPTY_BELOW = 1.8;   // plain average (worn batteries) for Empty
+        private const int BATTERY_DEEP_STEP = 3;          // steps at or under this are deep dips
+        private const int BATTERY_WARMUP = 6;             // readings before the worn state can be set
+        private const int BATTERY_BURST_MS = 1500;        // readings closer than this count as one
+        private const int BATTERY_NEW_RUN = 5;            // consecutive high readings = new batteries
+        private const int BATTERY_NEW_STEP = 6;           // "high" for the new batteries check
 
-        private const int BATTERY_WINDOW = 8;        // readings kept for the median
-        private const int BATTERY_MIN_READINGS = 4;  // with fewer readings the highest one is used
-        private const int BATTERY_SAMPLE_MS = 1500;  // readings closer than this count as one
-        private const int BATTERY_DIP_MEMORY_MS = 30 * 60 * 1000; // a drop keeps the level at Low this long
-        private int lastBatteryReadingTick;
-        private bool batteryDipSeen = false;         // a reading with bit 7 clear was seen
-        private int lastBatteryDipTick;
-        private readonly System.Collections.Generic.List<int> batteryWindow = new System.Collections.Generic.List<int>();
         private readonly object batteryLock = new object();
+        private int batteryCount;
+        private double batteryRest, batteryDeep, batteryPlain;
+        private int prevCount;
+        private double prevRest, prevDeep, prevPlain;    // averages before the current burst
+        private int curBurstStep;
+        private int batteryWarmMax;                        // highest step seen while the averages warm up
+        private bool batteryHasReading;
+        private int lastBatteryReadingTick;
+        private bool batteryWorn;
+        private int batteryShownLevel = -1;
+        private readonly System.Collections.Generic.List<int> recentBursts = new System.Collections.Generic.List<int>();
         private int lastBatteryLevel = -1;
 
-        // Adds a reading and returns the level to show: the median of the recent readings
+        private void CommitBatteryStep(int step)
+        {
+            batteryCount++;
+            if (step > batteryWarmMax) batteryWarmMax = step;
+            double a = Math.Max(1.0 / batteryCount, BATTERY_ALPHA);   // plain mean while there are few readings
+            batteryRest += a * (Math.Max(step, BATTERY_FLOOR) - batteryRest);
+            batteryDeep += a * ((step <= BATTERY_DEEP_STEP ? 1.0 : 0.0) - batteryDeep);
+            batteryPlain += a * (step - batteryPlain);
+        }
+
+        private int ComputeBatteryLevel()
+        {
+            if (batteryCount >= BATTERY_WARMUP)
+            {
+                if (batteryDeep >= BATTERY_WORN_IN) batteryWorn = true;
+                else if (batteryDeep <= BATTERY_WORN_OUT) batteryWorn = false;
+            }
+
+            int level;
+            if (batteryCount < BATTERY_WARMUP)   // too few readings: judge by the highest one
+                level = batteryWarmMax >= BATTERY_NEW_STEP ? 3 : (batteryWarmMax >= 5 ? 2 : 1);
+            else if (batteryWorn)
+                level = batteryPlain < BATTERY_EMPTY_BELOW ? 0 : 1;
+            else if (batteryRest < BATTERY_LOW_BELOW)
+                level = 1;
+            else if (batteryRest >= BATTERY_FULL_UP)
+                level = 3;
+            else if (batteryRest < BATTERY_FULL_DOWN)
+                level = 2;
+            else
+                level = (batteryShownLevel == 2 || batteryShownLevel == 3) ? batteryShownLevel : 2;   // hysteresis
+
+            batteryShownLevel = level;
+            return level;
+        }
+
+        // Adds a reading and returns the level to show (0 empty, 1 low, 2 medium, 3 full)
         private int SmoothBatteryLevel(byte raw)
         {
             lock (batteryLock)
             {
-                int level = BatteryLevelFromRaw(raw);
+                int step = (raw >> 5) & 0x07;
                 int now = Environment.TickCount;
+                bool sameBurst = batteryHasReading && unchecked(now - lastBatteryReadingTick) < BATTERY_BURST_MS;
+                batteryHasReading = true;
+                lastBatteryReadingTick = now;
 
-                // Drops (bit 7 clear) are the low battery warning; a Full reading means new batteries
-                if (level == 3)
-                    batteryDipSeen = false;
-                else if ((raw & 0x80) == 0)
+                if (sameBurst)
                 {
-                    batteryDipSeen = true;
-                    lastBatteryDipTick = now;
-                }
-
-                if (batteryWindow.Count > 0 && unchecked(now - lastBatteryReadingTick) < BATTERY_SAMPLE_MS)
-                {
-                    // Part of a burst: load only lowers the reading, so keep the highest one
-                    int last = batteryWindow.Count - 1;
-                    if (level > batteryWindow[last])
-                        batteryWindow[last] = level;
+                    // Load only lowers the reading, so the burst keeps its highest value
+                    if (step > curBurstStep)
+                    {
+                        batteryCount = prevCount; batteryRest = prevRest; batteryDeep = prevDeep; batteryPlain = prevPlain;
+                        curBurstStep = step;
+                        CommitBatteryStep(step);
+                        if (recentBursts.Count > 0) recentBursts[recentBursts.Count - 1] = step;
+                    }
                 }
                 else
                 {
-                    batteryWindow.Add(level);
-                    if (batteryWindow.Count > BATTERY_WINDOW)
-                        batteryWindow.RemoveAt(0);
+                    prevCount = batteryCount; prevRest = batteryRest; prevDeep = batteryDeep; prevPlain = batteryPlain;
+                    curBurstStep = step;
+                    CommitBatteryStep(step);
+                    recentBursts.Add(step);
+                    if (recentBursts.Count > BATTERY_NEW_RUN) recentBursts.RemoveAt(0);
                 }
-                lastBatteryReadingTick = now;
 
-                if (batteryDipSeen && unchecked(now - lastBatteryDipTick) < BATTERY_DIP_MEMORY_MS)
-                    return 1; // Low
+                // New batteries: worn batteries never give a run of high readings
+                if (batteryWorn && recentBursts.Count >= BATTERY_NEW_RUN)
+                {
+                    bool allHigh = true;
+                    foreach (int s in recentBursts)
+                        if (s < BATTERY_NEW_STEP) { allHigh = false; break; }
+                    if (allHigh)
+                    {
+                        batteryCount = 0; batteryRest = 0; batteryDeep = 0; batteryPlain = 0; batteryWarmMax = 0;
+                        foreach (int s in recentBursts) CommitBatteryStep(s);
+                        prevCount = batteryCount; prevRest = batteryRest; prevDeep = batteryDeep; prevPlain = batteryPlain;
+                        batteryWorn = false;
+                    }
+                }
 
-                int[] sorted = batteryWindow.ToArray();
-                Array.Sort(sorted);
-                if (sorted.Length < BATTERY_MIN_READINGS)
-                    return sorted[sorted.Length - 1];
-                return sorted[(sorted.Length - 1) / 2];
+                return ComputeBatteryLevel();
             }
         }
 
-        // Forgets the readings of the controller (on connect and on disconnect). The memory of
-        // the drops is kept on purpose: swapping worn batteries back in must still show Low.
+        // The averages are kept on purpose when the controller connects or disconnects (it does
+        // it every few seconds): only the last value reported is forgotten, so the window is
+        // refreshed with the level that is already known.
         private void ResetBatteryReadings()
         {
-            lock (batteryLock)
-            {
-                batteryWindow.Clear();
-            }
             lastBatteryRaw = -1;
             lastBatteryLevel = -1;
         }
