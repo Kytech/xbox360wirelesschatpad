@@ -201,7 +201,7 @@
             // 
             this.ctrl1RightDeadzone.Location = new System.Drawing.Point(9, 130);
             this.ctrl1RightDeadzone.Margin = new System.Windows.Forms.Padding(4, 4, 4, 4);
-            this.ctrl1RightDeadzone.Maximum = 30;
+            this.ctrl1RightDeadzone.Maximum = 50;
             this.ctrl1RightDeadzone.Name = "ctrl1RightDeadzone";
             this.ctrl1RightDeadzone.Size = new System.Drawing.Size(179, 56);
             this.ctrl1RightDeadzone.TabIndex = 3;
@@ -221,7 +221,7 @@
             // 
             this.ctrl1LeftDeadzone.Location = new System.Drawing.Point(9, 46);
             this.ctrl1LeftDeadzone.Margin = new System.Windows.Forms.Padding(4, 4, 4, 4);
-            this.ctrl1LeftDeadzone.Maximum = 30;
+            this.ctrl1LeftDeadzone.Maximum = 50;
             this.ctrl1LeftDeadzone.Name = "ctrl1LeftDeadzone";
             this.ctrl1LeftDeadzone.Size = new System.Drawing.Size(179, 56);
             this.ctrl1LeftDeadzone.TabIndex = 1;
@@ -471,7 +471,7 @@
             // 
             this.ctrl2RightDeadzone.Location = new System.Drawing.Point(9, 130);
             this.ctrl2RightDeadzone.Margin = new System.Windows.Forms.Padding(4, 4, 4, 4);
-            this.ctrl2RightDeadzone.Maximum = 30;
+            this.ctrl2RightDeadzone.Maximum = 50;
             this.ctrl2RightDeadzone.Name = "ctrl2RightDeadzone";
             this.ctrl2RightDeadzone.Size = new System.Drawing.Size(179, 56);
             this.ctrl2RightDeadzone.TabIndex = 3;
@@ -491,7 +491,7 @@
             // 
             this.ctrl2LeftDeadzone.Location = new System.Drawing.Point(9, 46);
             this.ctrl2LeftDeadzone.Margin = new System.Windows.Forms.Padding(4, 4, 4, 4);
-            this.ctrl2LeftDeadzone.Maximum = 30;
+            this.ctrl2LeftDeadzone.Maximum = 50;
             this.ctrl2LeftDeadzone.Name = "ctrl2LeftDeadzone";
             this.ctrl2LeftDeadzone.Size = new System.Drawing.Size(179, 56);
             this.ctrl2LeftDeadzone.TabIndex = 1;
@@ -644,7 +644,7 @@
             // 
             this.ctrl3RightDeadzone.Location = new System.Drawing.Point(9, 130);
             this.ctrl3RightDeadzone.Margin = new System.Windows.Forms.Padding(4, 4, 4, 4);
-            this.ctrl3RightDeadzone.Maximum = 30;
+            this.ctrl3RightDeadzone.Maximum = 50;
             this.ctrl3RightDeadzone.Name = "ctrl3RightDeadzone";
             this.ctrl3RightDeadzone.Size = new System.Drawing.Size(179, 56);
             this.ctrl3RightDeadzone.TabIndex = 3;
@@ -664,7 +664,7 @@
             // 
             this.ctrl3LeftDeadzone.Location = new System.Drawing.Point(9, 46);
             this.ctrl3LeftDeadzone.Margin = new System.Windows.Forms.Padding(4, 4, 4, 4);
-            this.ctrl3LeftDeadzone.Maximum = 30;
+            this.ctrl3LeftDeadzone.Maximum = 50;
             this.ctrl3LeftDeadzone.Name = "ctrl3LeftDeadzone";
             this.ctrl3LeftDeadzone.Size = new System.Drawing.Size(179, 56);
             this.ctrl3LeftDeadzone.TabIndex = 1;
@@ -817,7 +817,7 @@
             // 
             this.ctrl4RightDeadzone.Location = new System.Drawing.Point(9, 130);
             this.ctrl4RightDeadzone.Margin = new System.Windows.Forms.Padding(4, 4, 4, 4);
-            this.ctrl4RightDeadzone.Maximum = 30;
+            this.ctrl4RightDeadzone.Maximum = 50;
             this.ctrl4RightDeadzone.Name = "ctrl4RightDeadzone";
             this.ctrl4RightDeadzone.Size = new System.Drawing.Size(179, 56);
             this.ctrl4RightDeadzone.TabIndex = 3;
@@ -837,7 +837,7 @@
             // 
             this.ctrl4LeftDeadzone.Location = new System.Drawing.Point(9, 46);
             this.ctrl4LeftDeadzone.Margin = new System.Windows.Forms.Padding(4, 4, 4, 4);
-            this.ctrl4LeftDeadzone.Maximum = 30;
+            this.ctrl4LeftDeadzone.Maximum = 50;
             this.ctrl4LeftDeadzone.Name = "ctrl4LeftDeadzone";
             this.ctrl4LeftDeadzone.Size = new System.Drawing.Size(179, 56);
             this.ctrl4LeftDeadzone.TabIndex = 1;
