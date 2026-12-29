@@ -8,9 +8,9 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyTitle("Xbox 360 Wireless Chatpad")]
 [assembly: AssemblyDescription("")]
 [assembly: AssemblyConfiguration("")]
-[assembly: AssemblyCompany("SkyAg")]
+[assembly: AssemblyCompany("SkyAg, Kytech")]
 [assembly: AssemblyProduct("Xbox 360 Wireless Chatpad")]
-[assembly: AssemblyCopyright("Copyright © SkyAg")]
+[assembly: AssemblyCopyright("Copyright © SkyAg, Kytech")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 
@@ -32,6 +32,6 @@ using System.Runtime.InteropServices;
 // You can specify all the values or you can default the Build and Revision Numbers 
 // by using the '*' as shown below:
 // [assembly: AssemblyVersion("1.0.*")]
-[assembly: AssemblyVersion("0.9.*")]
+[assembly: AssemblyVersion("0.9.1229.2")]
 //[assembly: AssemblyFileVersion("0.9.2.38")]
 [assembly: AssemblyInformationalVersion("0.9.1")]
