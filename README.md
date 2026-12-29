@@ -5,7 +5,15 @@ This application will allow you to use your Xbox 360 Wireless Controllers + Atta
 
 Special Thanks to [Ryan](http://thepocketofresistance.wordpress.com) and [Brandon](http://brandonw.net) who's source code this project is based on. Additional thanks to [SkyAG/ksbarnes](https://github.com/ksbarnes), who first wrote and maintained this codebase prior to the Google Code shutdown.
 
-Disclaimer: As this is free, open-source software I hold no liability for any damages it may cause to you or your equipment. There isn't too much being installed, and I believe everything can be un-done but, use at your own risk. See the Readme.txt inside the archive for more details.
+Disclaimer: As this is free, open-source software I hold no liability for any damages it may cause to you or your equipment. There isn't too much being installed, and I believe everything can be un-done but, use at your own risk. See the Readme inside the archive for more details.
+
+## Contributing
+
+If you would like to contribute to this project, please refer to the [CONTRIBUTING.md](CONTRIBUTING.md) file for more information for the specific
+guidelines and requirements for contributing to this project. If you have any questions, please feel free to open an issue or contact me directly.
+
+Contributions are welcome and encouraged! Code contributions are accepted through pull requests on the main repository.
+If you have a feature request, please open an issue and describe the feature in detail. If you have a bug report, please open an issue and describe the bug in detail.
 
 ## Project Status Update
 
