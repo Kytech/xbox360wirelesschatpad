@@ -10,13 +10,13 @@ namespace Xbox360WirelessChatpad
     class Receiver
     {
         // VID/PID pairs for known supported receivers
-        private static readonly HashSet<(Int32, Int32)> DeviceIds = new HashSet<(Int32, Int32)> {
+        private static readonly HashSet<Tuple<Int32, Int32>> DeviceIds = new HashSet<Tuple<Int32, Int32>> {
             // Official Receiver
-            (0x045E, 0x0719),
+            Tuple.Create(0x045E, 0x0719),
             // Receiver from Console
-            (0x045E, 0x0291),
+            Tuple.Create(0x045E, 0x0291),
             // Unofficial Receivers
-            (0x045E, 0x02A9),
+            Tuple.Create(0x045E, 0x02A9),
         };
 
         // Tracks if the Wireless Receiver is attached
@@ -59,7 +59,7 @@ namespace Xbox360WirelessChatpad
                 //}
 
                 // Open the Xbox Wireless Receiver as a USB device
-                wirelessReceiver = UsbDevice.OpenUsbDevice((dev) => dev is LibUsbRegistry && DeviceIds.Contains((dev.Vid, dev.Pid))) as IUsbDevice;
+                wirelessReceiver = UsbDevice.OpenUsbDevice((dev) => dev is LibUsbRegistry && DeviceIds.Contains(Tuple.Create(dev.Vid, dev.Pid))) as IUsbDevice;
 
                 // If no valid ID found, report the error
                 if (wirelessReceiver == null)
